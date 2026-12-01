@@ -1,0 +1,82 @@
+/* سعر اليوم — الحسابات المشتركة بين البناء (Node) والمتصفح. كل الأسعار: كم وحدة مقابل 1 دولار. */
+export const OZ = 31.1034768;
+
+export const CUR = {
+  USD: { ar: "الدولار الأمريكي", short: "دولار", sym: "$" },
+  EUR: { ar: "اليورو", short: "يورو", sym: "€" },
+  TRY: { ar: "الليرة التركية", short: "ليرة تركية", sym: "₺" },
+  SYP: { ar: "الليرة السورية", short: "ليرة سورية", sym: "ل.س" },
+  GBP: { ar: "الجنيه الإسترليني", short: "جنيه إسترليني", sym: "£" },
+  SAR: { ar: "الريال السعودي", short: "ريال سعودي", sym: "ر.س" },
+  AED: { ar: "الدرهم الإماراتي", short: "درهم إماراتي", sym: "د.إ" },
+  KWD: { ar: "الدينار الكويتي", short: "دينار كويتي", sym: "د.ك" },
+  QAR: { ar: "الريال القطري", short: "ريال قطري", sym: "ر.ق" },
+  JOD: { ar: "الدينار الأردني", short: "دينار أردني", sym: "د.أ" },
+  IQD: { ar: "الدينار العراقي", short: "دينار عراقي", sym: "د.ع" },
+  EGP: { ar: "الجنيه المصري", short: "جنيه مصري", sym: "ج.م" },
+  LBP: { ar: "الليرة اللبنانية", short: "ليرة لبنانية", sym: "ل.ل" },
+  CHF: { ar: "الفرنك السويسري", short: "فرنك سويسري", sym: "CHF" },
+};
+/** العملات اللي إلها صفحة مقابل الليرة التركية. */
+export const VS_TRY = ["USD", "EUR", "GBP", "SAR", "AED", "KWD", "QAR", "JOD", "IQD", "EGP", "CHF", "SYP"];
+
+export const KARATS = [
+  { k: 24, purity: 0.999, ar: "عيار 24" },
+  { k: 22, purity: 0.916, ar: "عيار 22" },
+  { k: 21, purity: 0.875, ar: "عيار 21" },
+  { k: 18, purity: 0.75, ar: "عيار 18" },
+  { k: 14, purity: 0.585, ar: "عيار 14" },
+];
+/** القطع الذهبية التركية (الوزن بالغرام × النقاوة). */
+export const TR_COINS = [
+  { id: "gram", ar: "غرام ذهب", tr: "Gram altın", g: 1, purity: 0.995 },
+  { id: "ceyrek", ar: "ربع ليرة", tr: "Çeyrek", g: 1.754, purity: 0.916 },
+  { id: "yarim", ar: "نصف ليرة", tr: "Yarım", g: 3.508, purity: 0.916 },
+  { id: "tam", ar: "ليرة كاملة", tr: "Tam", g: 7.016, purity: 0.916 },
+  { id: "cumhuriyet", ar: "ليرة جمهورية", tr: "Cumhuriyet", g: 7.216, purity: 0.916 },
+];
+
+/** الليرة السورية: المصدر ممكن يعطي القديمة (آلاف) — نحوّلها للجديدة بحذف صفرين. */
+export function sypNew(r) { const v = r.SYP; if (!v) return null; return v > 2000 ? v / 100 : v; }
+
+/** سعر 1 من from بعملة to. */
+export function cross(r, from, to) {
+  const get = (c) => (c === "USD" ? 1 : c === "SYP" ? sypNew(r) : r[c]);
+  const a = get(from), b = get(to);
+  if (!a || !b) return null;
+  return b / a;
+}
+/** سعر غرام الذهب بعملة معيّنة. */
+export function gram(r, purity, cur) {
+  if (!r.XAU) return null;
+  const usdPerOz = 1 / r.XAU;
+  const c = cur === "USD" ? 1 : cross(r, "USD", cur);
+  return c == null ? null : (usdPerOz / OZ) * purity * c;
+}
+export function ozUsd(r) { return r.XAU ? 1 / r.XAU : null; }
+
+/** عدد المنازل حسب حجم الرقم. */
+export function digits(v) { const a = Math.abs(v); return a >= 1000 ? 0 : a >= 100 ? 1 : a >= 1 ? 2 : a >= 0.01 ? 4 : 6; }
+export function fmt(v, d) {
+  if (v == null || !isFinite(v)) return "—";
+  const n = d == null ? digits(v) : d;
+  return v.toLocaleString("en-US", { minimumFractionDigits: n, maximumFractionDigits: n });
+}
+export function pct(now, prev) { if (!now || !prev) return null; return ((now - prev) / prev) * 100; }
+export function fmtPct(p) { if (p == null || !isFinite(p)) return ""; const s = p > 0 ? "+" : p < 0 ? "−" : ""; return s + Math.abs(p).toFixed(2) + "%"; }
+
+/** مسار SVG صغير (sparkline) من قائمة قيم. */
+export function spark(vals, w = 320, h = 64, pad = 4) {
+  const v = vals.filter((x) => x != null && isFinite(x));
+  if (v.length < 2) return "";
+  const mn = Math.min(...v), mx = Math.max(...v), span = mx - mn || mx * 0.001 || 1;
+  return v.map((x, i) => `${i ? "L" : "M"}${(pad + (i * (w - pad * 2)) / (v.length - 1)).toFixed(1)},${(h - pad - ((x - mn) / span) * (h - pad * 2)).toFixed(1)}`).join("");
+}
+
+/** دمج مصدرين: open.er-api (العملات) + fawazahmed0 (الذهب والاحتياط). */
+export function merge(er, fz) {
+  const out = {};
+  if (fz && fz.usd) for (const [k, v] of Object.entries(fz.usd)) out[k.toUpperCase()] = v;
+  if (er && er.rates) for (const [k, v] of Object.entries(er.rates)) out[k] = v;
+  return out;
+}
