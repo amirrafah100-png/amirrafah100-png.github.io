@@ -36,15 +36,32 @@ export const TR_COINS = [
   { id: "cumhuriyet", ar: "ليرة جمهورية", tr: "Cumhuriyet", g: 7.216, purity: 0.916 },
 ];
 
-/** الليرة السورية: المصدر ممكن يعطي القديمة (آلاف) — نحوّلها للجديدة بحذف صفرين. */
-export function sypNew(r) { const v = r.SYP; if (!v) return null; return v > 2000 ? v / 100 : v; }
+/** الليرة السورية الرسمية (المصدر ممكن يعطي القديمة بالآلاف — منحوّلها للجديدة بحذف صفرين). */
+export function sypOfficial(r) { const v = r.SYP; if (!v) return null; return v > 2000 ? v / 100 : v; }
+/** سعر الدولار بالليرة السورية الجديدة: سعر السوق إذا موجود، وإلا الرسمي. */
+export function sypNew(r) { return (r.M && r.M.USD) || sypOfficial(r); }
 
-/** سعر 1 من from بعملة to. */
+/** سعر 1 من from بعملة to. لليرة السورية منستعمل سعر السوق (r.M: ليرة جديدة لكل وحدة) إذا موجود. */
 export function cross(r, from, to) {
+  if (from === to) return 1;
+  if (to === "SYP" && r.M && r.M[from]) return r.M[from];
+  if (from === "SYP" && r.M && r.M[to]) return 1 / r.M[to];
   const get = (c) => (c === "USD" ? 1 : c === "SYP" ? sypNew(r) : r[c]);
   const a = get(from), b = get(to);
   if (!a || !b) return null;
   return b / a;
+}
+/** السعر الرسمي لليرة السورية (بدون سعر السوق). */
+export function crossOfficial(r, from, to) { const { M, ...o } = r; return cross(o, from, to); }
+/** غرام الفضة. */
+export function silverGram(r, cur) { if (!r.XAG) return null; const c = cur === "USD" ? 1 : cross(r, "USD", cur); return c == null ? null : (1 / r.XAG / OZ) * 0.999 * c; }
+/** وسطي الشراء والمبيع. */
+export const mid = (row) => (Number(row.buy) + Number(row.sell)) / 2;
+/** من صفوف market_rates لـ {USD: …, TRY: …} حسب أول مدينة (الترتيب). */
+export function marketMap(rows) {
+  const M = {};
+  [...(rows || [])].sort((a, b) => (a.sort || 0) - (b.sort || 0)).forEach((x) => { if (!M[x.base]) M[x.base] = mid(x); });
+  return M;
 }
 /** سعر غرام الذهب بعملة معيّنة. */
 export function gram(r, purity, cur) {
@@ -76,6 +93,7 @@ export function spark(vals, w = 320, h = 64, pad = 4) {
 /** دمج مصدرين: open.er-api (العملات) + fawazahmed0 (الذهب والاحتياط). */
 export function merge(er, fz) {
   const out = {};
+  // ملاحظة: XAU/XAG هون «أونصة لكل دولار»
   if (fz && fz.usd) for (const [k, v] of Object.entries(fz.usd)) out[k.toUpperCase()] = v;
   if (er && er.rates) for (const [k, v] of Object.entries(er.rates)) out[k] = v;
   return out;

@@ -1,7 +1,7 @@
 /* سعر اليوم — يبني الموقع الثابت (site/) من أسعار حقيقية. تشغيل: node build.js  — للمعاينة بدون إنترنت: node build.js --mock */
 import fs from "node:fs";
 import path from "node:path";
-import { CUR, VS_TRY, KARATS, TR_COINS, cross, gram, ozUsd, fmt, pct, fmtPct, spark, merge, sypNew } from "./core.js";
+import { CUR, VS_TRY, KARATS, TR_COINS, cross, crossOfficial, gram, silverGram, ozUsd, fmt, pct, fmtPct, spark, merge, sypNew, marketMap, mid } from "./core.js";
 import { GUIDES } from "./guides.js";
 
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
@@ -14,9 +14,12 @@ const BASE = CFG.baseUrl.replace(/\/$/, "");
 const ER = "https://open.er-api.com/v6/latest/USD";
 const FZ = (tag) => [`https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${tag}/v1/currencies/usd.min.json`,
   tag === "latest" ? "https://latest.currency-api.pages.dev/v1/currencies/usd.min.json" : `https://${tag}.currency-api.pages.dev/v1/currencies/usd.min.json`];
-async function getJson(urls) {
+async function getJson(urls, sb = false) {
   for (const u of [].concat(urls)) {
-    try { const r = await fetch(u, { headers: { "user-agent": "sa3r-build" } }); if (r.ok) return await r.json(); } catch {}
+    try {
+      const r = await fetch(u, { headers: sb ? { apikey: "sb_publishable_M94vRMvLxnbjVbSJ5E1Fqw_gvugmIYO" } : { "user-agent": "sa3r-build" } });
+      if (r.ok) return await r.json();
+    } catch {}
   }
   return null;
 }
@@ -35,8 +38,27 @@ async function load() {
     const chunk = await Promise.all(days.slice(i, i + 6).map(async (d) => ({ d, j: await getJson(FZ(d)) })));
     chunk.forEach(({ d, j }) => { if (j && j.usd) hist.push({ d, r: merge(null, j) }); });
   }
+  // المعادن لحظياً (xaus.com) — بتغلب على سعر المصدر اليومي
+  const spot = await getJson("https://xaus.com/api/v1/spot?compact=1");
+  if (spot && spot.spot_usd_oz > 0) now.XAU = 1 / spot.spot_usd_oz;
+  if (spot && spot.silver_usd_oz > 0) now.XAG = 1 / spot.silver_usd_oz;
+  // سعر السوق لليرة السورية (بيدخله صاحب الموقع من صفحة الإدارة)
+  const market = (await getJson(`${SB}/rest/v1/market_rates?select=*&order=sort.asc`, true)) || [];
+  now.M = marketMap(market);
+  const mh = (await getJson(`${SB}/rest/v1/market_rates_history?select=rate_id,buy,sell,at&order=at.asc&at=gte.${iso(new Date(Date.now() - 32 * 864e5))}`, true)) || [];
+  attachMarketHistory(hist, market, mh);
   hist.push({ d: iso(today), r: now });
-  return { now, hist, ts: Date.now(), src: { er: !!er, fz: !!fz } };
+  return { now, hist, market, ts: Date.now(), src: { er: !!er, fz: !!fz, spot: !!spot } };
+}
+const SB = "https://skkvhplchwxjdaoxoacw.supabase.co";
+const SBKEY = "sb_publishable_M94vRMvLxnbjVbSJ5E1Fqw_gvugmIYO";
+/** آخر سعر سوق بكل يوم (لأول مدينة بكل عملة)، والأيام الفاضية بتاخد آخر سعر معروف. */
+function attachMarketHistory(hist, market, mh) {
+  const primary = {}; [...market].sort((a, b) => a.sort - b.sort).forEach((x) => { if (!primary[x.base]) primary[x.base] = x.id; });
+  const byDay = {};
+  mh.forEach((h) => { const base = h.rate_id.split("-")[0]; if (primary[base] !== h.rate_id) return; (byDay[h.at.slice(0, 10)] ||= {})[base] = mid(h); });
+  let last = {};
+  hist.forEach((h) => { last = { ...last, ...(byDay[h.d] || {}) }; if (Object.keys(last).length) h.r.M = { ...last }; });
 }
 function mock() {
   const base = { TRY: 42.35, EUR: 0.861, GBP: 0.752, SAR: 3.75, AED: 3.6725, KWD: 0.3069, QAR: 3.64, JOD: 0.709, IQD: 1309, EGP: 47.6, CHF: 0.802, LBP: 89500, SYP: 11050, XAU: 1 / 4210 };
@@ -46,7 +68,16 @@ function mock() {
     for (const [k, v] of Object.entries(base)) r[k] = v * (1 - i * (k === "TRY" ? 0.0011 : k === "XAU" ? 0.0016 : 0.0004) + Math.sin(i * 1.7 + k.length) * 0.003);
     hist.push({ d: iso(d), r });
   }
-  return { now: hist[hist.length - 1].r, hist, ts: Date.UTC(2026, 11, 1, 11, 0), src: { er: true, fz: true } };
+  const market = [
+    { id: "USD-SYP:damascus", base: "USD", city_ar: "دمشق", buy: 117.0, sell: 117.7, sort: 1, updated_at: "2026-12-01T09:40:00Z" },
+    { id: "USD-SYP:aleppo", base: "USD", city_ar: "حلب", buy: 117.3, sell: 118.0, sort: 2, updated_at: "2026-12-01T09:40:00Z" },
+    { id: "USD-SYP:idlib", base: "USD", city_ar: "إدلب", buy: 117.5, sell: 118.2, sort: 3, updated_at: "2026-12-01T09:40:00Z" },
+    { id: "TRY-SYP:idlib", base: "TRY", city_ar: "إدلب", buy: 2.75, sell: 2.8, sort: 4, updated_at: "2026-12-01T09:40:00Z" },
+    { id: "EUR-SYP:damascus", base: "EUR", city_ar: "دمشق", buy: 135.5, sell: 136.6, sort: 5, updated_at: "2026-12-01T09:40:00Z" },
+  ];
+  hist.forEach((h, i) => { h.r.M = { USD: 117.35 * (1 - (30 - i) * 0.0009), TRY: 2.775, EUR: 136 }; h.r.XAG = 1 / 52.4; });
+  hist[hist.length - 1].r.M = marketMap(market);
+  return { now: hist[hist.length - 1].r, hist, market, ts: Date.UTC(2026, 11, 1, 11, 0), src: { er: true, fz: true } };
 }
 
 // ---------------------------------------------------------------- أدوات
@@ -54,7 +85,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const when = (ts) => new Date(ts).toLocaleString("ar-u-nu-latn", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 const dayAr = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("ar-u-nu-latn", { day: "numeric", month: "short" });
 const curName = (c) => (c === "SYP" ? "الليرة السورية الجديدة" : CUR[c].ar);
-const pick = (r) => Object.fromEntries([...Object.keys(CUR), "XAU"].filter((k) => r[k] != null).map((k) => [k, +Number(r[k]).toPrecision(8)]));
+const pick = (r) => ({ ...Object.fromEntries([...Object.keys(CUR), "XAU", "XAG"].filter((k) => r[k] != null).map((k) => [k, +Number(r[k]).toPrecision(8)])), ...(r.M ? { M: r.M } : {}) });
 const ad = (slot) => (CFG.ads && CFG.ads[slot] ? `<div class="ad ad-${slot}" aria-label="إعلان">${CFG.ads[slot]}</div>` : "");
 const v = (f, val, d) => `<span data-f="${f}"${d != null ? ` data-d="${d}"` : ""}>${fmt(val, d)}</span>`;
 
@@ -66,7 +97,7 @@ const slug = (p) => `${p.from.toLowerCase()}-${p.to.toLowerCase()}`;
 const pairTitle = (p) => `سعر ${CUR[p.from].short} مقابل ${p.to === "SYP" ? "الليرة السورية" : "الليرة التركية"} اليوم`;
 
 // ---------------------------------------------------------------- القطع
-function layout({ title, desc, url, body, schema = [], active = "" }) {
+function layout({ title, desc, url, body, schema = [], active = "", noindex = false }) {
   const nav = [["/", "الرئيسية", "home"], ["/usd-try.html", "الدولار والليرة", "usd"], ["/usd-syp.html", "الليرة السورية", "syp"], ["/gold-turkey.html", "الذهب", "gold"], ["/guides/", "أدلة", "guides"]];
   const full = `${BASE}${url}`;
   return `<!doctype html>
@@ -76,7 +107,7 @@ function layout({ title, desc, url, body, schema = [], active = "" }) {
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
-<link rel="canonical" href="${full}">
+${noindex ? '<meta name="robots" content="noindex,nofollow">' : `<link rel="canonical" href="${full}">`}
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${full}"><meta property="og:image" content="${BASE}/og.png"><meta property="og:locale" content="ar_AR"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0E4A35" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0B1511" media="(prefers-color-scheme: dark)">
@@ -107,7 +138,7 @@ ${body}
   <p class="disc">الأسعار تقريبية للاطلاع فقط وقد تختلف عن أسعار البنوك ومحلات الصرافة والصاغة. مصادر البيانات: <a href="https://www.exchangerate-api.com" rel="noopener">Rates By Exchange Rate API</a> و<a href="https://github.com/fawazahmed0/exchange-api" rel="noopener">Exchange API</a>.</p>
   <p class="muted small">© ${new Date().getFullYear()} ${esc(CFG.name)}</p>
 </div></footer>
-<script>window.__R=${JSON.stringify({ r: pick(DATA.now), ts: DATA.ts })};window.__P=${JSON.stringify(pick(DATA.hist.length > 1 ? DATA.hist[DATA.hist.length - 2].r : {}))};</script>
+<script>window.__R=${JSON.stringify({ r: pick(DATA.now), ts: DATA.ts })};window.__SB=${JSON.stringify({ u: SB, k: SBKEY })};window.__P=${JSON.stringify(pick(DATA.hist.length > 1 ? DATA.hist[DATA.hist.length - 2].r : {}))};</script>
 <script type="module" src="/live.js?v=${BUILD_V}"></script>
 </body></html>`;
 }
@@ -191,18 +222,26 @@ function goldPanel(cur = "TRY", coins = cur === "TRY") {
   const rows = KARATS.map((k) => `<tr><th scope="row">${k.ar}</th><td class="r">${v(`g ${k.purity} ${cur}`, gram(DATA.now, k.purity, cur))}</td><td class="r muted">${v(`g ${k.purity} USD`, gram(DATA.now, k.purity, "USD"), 2)}</td></tr>`).join("");
   const crow = coins ? TR_COINS.map((c) => `<tr><th scope="row">${esc(c.ar)}<span class="lat">${esc(c.tr)} · ${c.g} g</span></th><td class="r">${v(`c ${c.g} ${c.purity} ${cur}`, gram(DATA.now, c.purity, cur) * c.g)}</td><td class="r muted">${v(`c ${c.g} ${c.purity} USD`, gram(DATA.now, c.purity, "USD") * c.g, 2)}</td></tr>`).join("") : "";
   return `<section class="gold" aria-labelledby="gold-h">
-  <div class="gold-hd"><h2 id="gold-h">الذهب ${cur === "TRY" ? "في تركيا" : "في سوريا"}</h2><p class="muted">الأونصة <b>${v("oz", ozUsd(DATA.now), 2)}</b> دولار</p></div>
+  <div class="gold-hd"><h2 id="gold-h">الذهب ${cur === "TRY" ? "في تركيا" : "في سوريا"}</h2><p class="live" data-live><span class="dot" aria-hidden="true"></span>مباشر · الأونصة <b>${v("oz", ozUsd(DATA.now), 2)}</b> $</p></div>
   <table class="board gold-t"><caption>سعر الغرام الخام (بدون مصنعية)</caption><thead><tr><th scope="col">العيار</th><th scope="col" class="r">${cur === "TRY" ? "₺" : "ل.س"}</th><th scope="col" class="r">$</th></tr></thead><tbody>${rows}</tbody></table>
   ${coins ? `<table class="board gold-t"><caption>القطع الذهبية التركية</caption><thead><tr><th scope="col">القطعة</th><th scope="col" class="r">₺</th><th scope="col" class="r">$</th></tr></thead><tbody>${crow}</tbody></table>` : ""}
-  <p class="muted small">الصاغة بيضيفوا أجرة صياغة وربح فوق هالسعر، فسعر المحل بيكون أعلى. <a href="/guides/gold-price.html">كيف ينحسب سعر الذهب؟</a></p>
+  ${DATA.now.XAG ? `<table class="board gold-t silver"><caption>الفضة</caption><tbody><tr><th scope="row">غرام فضة 999</th><td class="r">${v(`s ${cur}`, silverGram(DATA.now, cur))}</td><td class="r muted">${v("s USD", silverGram(DATA.now, "USD"), 3)}</td></tr><tr><th scope="row">أونصة فضة</th><td class="r">${v(`so ${cur}`, cross(DATA.now, "USD", cur) / DATA.now.XAG)}</td><td class="r muted">${v("so USD", 1 / DATA.now.XAG, 2)}</td></tr></tbody></table>` : ""}
+  <p class="muted small">أسعار المعادن بتتحدث كل دقيقة. الصاغة بيضيفوا أجرة صياغة وربح فوق هالسعر، فسعر المحل بيكون أعلى. <a href="/guides/gold-price.html">كيف ينحسب سعر الذهب؟</a></p>
 </section>`;
 }
 
-function marketNote(key) {
-  const m = CFG.overrides && CFG.overrides[key];
-  if (!m) return "";
-  return `<p class="mkt">سعر السوق ${m.where ? `في ${esc(m.where)}` : ""}: شراء <b class="num">${esc(m.buy)}</b> · مبيع <b class="num">${esc(m.sell)}</b>${m.updated ? ` <span class="muted">(${esc(m.updated)})</span>` : ""}</p>`;
+/** جدول سعر السوق لليرة السورية حسب المدن (بيدخله صاحب الموقع من صفحة الإدارة). */
+function marketTable(base = "USD", heading = true) {
+  const rows = (DATA.market || []).filter((x) => x.base === base).sort((a, b) => a.sort - b.sort);
+  const off = crossOfficial(DATA.now, base, "SYP");
+  if (!rows.length) return `<p class="muted small">السعر المعروض هو الرسمي التقريبي: ${fmt(off)} ل.س.</p>`;
+  const t = rows.reduce((a, x) => (x.updated_at > a ? x.updated_at : a), "");
+  return `<section class="mktbl" aria-labelledby="mk-${base}">${heading ? `<h2 id="mk-${base}">سعر ${CUR[base].short} بالسوق السوري</h2>` : `<span id="mk-${base}" hidden></span>`}
+  <table class="board"><caption>بالليرة السورية الجديدة · آخر تحديث <time data-mkt-ts>${when(t)}</time></caption><thead><tr><th scope="col">المدينة</th><th scope="col" class="r">شراء</th><th scope="col" class="r">مبيع</th></tr></thead>
+  <tbody>${rows.map((x) => `<tr><th scope="row">${esc(x.city_ar)}</th><td class="r num" data-mk="${esc(x.id)}:buy">${fmt(+x.buy, 2)}</td><td class="r num" data-mk="${esc(x.id)}:sell">${fmt(+x.sell, 2)}</td></tr>`).join("")}</tbody></table>
+  <p class="muted small">السعر الرسمي (مصرف سوريا المركزي، تقريبي): <b class="num">${v(`o ${base} SYP`, off)}</b> ل.س — بالليرة القديمة ${fmt(off * 100, 0)}.</p></section>`;
 }
+const hasMarket = (base) => (DATA.market || []).some((x) => x.base === base);
 
 function faq(items) {
   return {
@@ -234,8 +273,8 @@ function buildPages() {
     const F = faq([
       { q: "كم سعر الدولار اليوم في تركيا؟", a: `سعر الدولار اليوم تقريباً <b>${fmt(fn(N))}</b> ليرة تركية، حسب آخر تحديث بتاريخ ${when(DATA.ts)}.` },
       { q: "كم سعر غرام الذهب عيار 24 في تركيا؟", a: `حوالي <b>${fmt(gram(N, 0.999, "TRY"))}</b> ليرة تركية للغرام الخام، بدون أجرة الصياغة.` },
-      { q: "كم سعر الدولار بالليرة السورية الجديدة؟", a: `حوالي <b>${fmt(cross(N, "USD", "SYP"))}</b> ليرة سورية جديدة، يعني ${fmt(cross(N, "USD", "SYP") * 100, 0)} ليرة قديمة (السعر الرسمي التقريبي).` },
-      { q: "كل قديش بيتحدث الموقع؟", a: "الأسعار بتتحدث تلقائياً كل ساعتين، وبتنعاد تُجلب لما تفتح الصفحة." },
+      { q: "كم سعر الدولار بالليرة السورية الجديدة؟", a: `حوالي <b>${fmt(cross(N, "USD", "SYP"))}</b> ليرة سورية جديدة (${N.M && N.M.USD ? "سعر السوق" : "السعر الرسمي التقريبي"})، يعني ${fmt(cross(N, "USD", "SYP") * 100, 0)} ليرة قديمة.` },
+      { q: "كل قديش بيتحدث الموقع؟", a: "أسعار الذهب والفضة بتتحدث كل دقيقة وإنت فاتح الصفحة، وسعر الليرة السورية بالسوق بيتحدث أول ما يتغيّر، والعملات التانية عدة مرات باليوم." },
     ]);
     page("index.html", {
       title: `${CFG.name} — سعر الدولار والذهب في تركيا وسوريا`, desc: "سعر الدولار واليورو مقابل الليرة التركية والسورية اليوم، وسعر غرام الذهب عيار 24 و22 و21 و18 وربع الليرة، مع محوّل عملات. تحديث تلقائي.",
@@ -248,7 +287,8 @@ ${ad("top")}
   <aside>${goldPanel("TRY")}</aside>
 </div>
 ${ad("inline")}
-<section aria-labelledby="s-h"><h2 id="s-h">العملات مقابل الليرة السورية الجديدة</h2>${board("SYP", ["USD", "EUR", "TRY", "SAR", "AED", "JOD", "EGP", "IQD"])}<p class="muted small">الليرة الجديدة = 100 ليرة قديمة. السعر هون هو الرسمي التقريبي، وسعر السوق ممكن يختلف.</p></section>
+<section aria-labelledby="s-h"><h2 id="s-h">العملات مقابل الليرة السورية الجديدة</h2>${board("SYP", ["USD", "EUR", "TRY", "SAR", "AED", "JOD", "EGP", "IQD"])}<p class="muted small">الليرة الجديدة = 100 ليرة قديمة. ${DATA.now.M && DATA.now.M.USD ? "الأسعار هون حسب سعر السوق." : "السعر هون هو الرسمي التقريبي، وسعر السوق ممكن يختلف."}</p></section>
+${marketTable("USD")}
 ${guidesStrip()}
 ${F.html}
 ${ad("bottom")}`,
@@ -270,8 +310,9 @@ ${ad("bottom")}`,
     page(`${slug(p)}.html`, {
       title: `${pairTitle(p)} — ${fmt(val)} | ${CFG.name}`, desc: `${pairTitle(p)}: 1 ${CUR[p.from].short} = ${fmt(val)} ${toName}. سعر محدّث تلقائياً مع حركة آخر 30 يوم ومحوّل وجدول تحويل.`,
       active: isSyp ? "syp" : p.from === "USD" ? "usd" : "", schema: [F.schema, crumbs([["الرئيسية", "/"], [pairTitle(p), `/${slug(p)}.html`]])],
-      body: `${note({ label: pairTitle(p), sub: `كم ${toName} بتساوي 1 ${CUR[p.from].short}`, f: `x ${p.from} ${p.to}`, val, series: histOf(fn), chg: ch, unit: isSyp ? "ل.س" : "₺",
-        foot: isSyp ? `<p class="note-old">بالليرة القديمة: <b class="num">${v(`m 100 ${p.from} ${p.to}`, val * 100, 0)}</b></p>${marketNote(`${p.from}-${p.to}`)}` : marketNote(`${p.from}-${p.to}`) })}
+      body: `${note({ label: pairTitle(p), sub: isSyp ? `${DATA.now.M && Object.keys(DATA.now.M).length ? "سعر السوق" : "السعر الرسمي التقريبي"}: كم ${toName} بتساوي 1 ${CUR[p.from].short}` : `كم ${toName} بتساوي 1 ${CUR[p.from].short}`, f: `x ${p.from} ${p.to}`, val, series: histOf(fn), chg: ch, unit: isSyp ? "ل.س" : "₺",
+        foot: isSyp ? `<p class="note-old">بالليرة القديمة: <b class="num">${v(`m 100 ${p.from} ${p.to}`, val * 100, 0)}</b></p>` : "" })}
+${isSyp ? marketTable(hasMarket(p.from) ? p.from : "USD") : ""}
 ${ad("top")}
 <div class="cols"><div>${converter(p.from, p.to, 100)}${tbl}</div><aside>${isSyp ? goldPanel("SYP", false) : goldPanel("TRY")}</aside></div>
 ${ad("inline")}
@@ -313,6 +354,65 @@ ${ad("bottom")}`,
       body: `<article class="art"><p class="crumb"><a href="/guides/">أدلة</a></p><h1>${esc(g.title)}</h1><p class="lead">${esc(g.desc)}</p>${ad("inline")}${g.html({ N, fmt, gram, cross, v })}</article>${ad("bottom")}`,
     });
   }
+
+  page("admin-rates.html", {
+    title: `إدارة سعر السوق — ${CFG.name}`, desc: "", noindex: true,
+    body: `<section class="adm"><h1>سعر السوق لليرة السورية</h1>
+<p class="muted">اكتب سعر الشراء والمبيع بالليرة <b>الجديدة</b>. إذا كتبت بالقديمة (رقم أكبر من 2000) بنحوّله لحاله. أول مدينة لكل عملة هي اللي بتنحسب فيها باقي الأسعار بالموقع.</p>
+<div class="key"><label class="vh" for="k">مفتاح الإدارة</label><input id="k" type="password" autocomplete="current-password" placeholder="مفتاح الإدارة (نفس مفتاح لوحة Balanzo)"><label class="muted small"><input id="rem" type="checkbox" checked> احفظه على هالجهاز</label></div>
+<div class="rows" id="rows"></div>
+<div class="bar"><button type="button" id="add">+ أضف مدينة</button><button type="button" id="save" class="pri">حفظ ونشر</button></div>
+<p class="msg" id="msg" role="status"></p>
+</section>
+<script type="module">
+const S = window.__SB, $ = (s) => document.querySelector(s);
+const CITIES = [["damascus","دمشق"],["aleppo","حلب"],["idlib","إدلب"],["homs","حمص"],["hama","حماة"],["latakia","اللاذقية"],["tartus","طرطوس"],["daraa","درعا"],["sweida","السويداء"],["deirezzor","دير الزور"],["hasakah","الحسكة"],["qamishli","القامشلي"],["raqqa","الرقة"],["azaz","اعزاز"],["albab","الباب"],["afrin","عفرين"]];
+const BASES = [["USD","دولار"],["EUR","يورو"],["TRY","ليرة تركية"],["SAR","ريال سعودي"]];
+const del = new Set();
+try { $("#k").value = localStorage.getItem("sa3r_admin") || ""; } catch {}
+function row(x = { base: "USD", city: "damascus", buy: "", sell: "" }) {
+  const d = document.createElement("div"); d.className = "row";
+  d.innerHTML = '<select class="b">' + BASES.map(([c, n]) => '<option value="' + c + '"' + (c === x.base ? " selected" : "") + '>' + n + '</option>').join("") + '</select>' +
+    '<select class="c">' + CITIES.map(([c, n]) => '<option value="' + c + '"' + (c === x.city ? " selected" : "") + '>' + n + '</option>').join("") + '</select>' +
+    '<input class="buy" inputmode="decimal" placeholder="شراء" value="' + (x.buy ?? "") + '"><input class="sell" inputmode="decimal" placeholder="مبيع" value="' + (x.sell ?? "") + '">' +
+    '<button type="button" class="del" aria-label="حذف">✕</button><p class="hint" hidden></p>';
+  d.dataset.orig = x.id || "";
+  d.querySelector(".del").onclick = () => { if (d.dataset.orig) del.add(d.dataset.orig); d.remove(); };
+  d.addEventListener("input", () => { const h = d.querySelector(".hint"); const big = [".buy", ".sell"].some((q) => +d.querySelector(q).value > 2000); h.hidden = !big; h.textContent = big ? "الرقم كبير — رح يتحوّل من الليرة القديمة للجديدة (÷100)" : ""; });
+  $("#rows").appendChild(d);
+}
+async function load() {
+  const r = await fetch(S.u + "/rest/v1/market_rates?select=*&order=sort.asc", { headers: { apikey: S.k }, cache: "no-store" }).then((r) => r.json()).catch(() => []);
+  $("#rows").innerHTML = "";
+  if (!r.length) { row(); row({ base: "USD", city: "aleppo" }); row({ base: "TRY", city: "idlib" }); return; }
+  r.forEach((x) => row({ id: x.id, base: x.base, city: x.id.split(":")[1], buy: x.buy, sell: x.sell }));
+}
+$("#add").onclick = () => row();
+$("#save").onclick = async () => {
+  const key = $("#k").value.trim(); const m = $("#msg");
+  if (key.length < 20) { m.textContent = "اكتب مفتاح الإدارة أول."; return; }
+  const seen = new Set(), rows = [];
+  let i = 0;
+  for (const d of document.querySelectorAll("#rows .row")) {
+    const base = d.querySelector(".b").value, city = d.querySelector(".c").value;
+    let buy = parseFloat(d.querySelector(".buy").value.replace(/,/g, "")), sell = parseFloat(d.querySelector(".sell").value.replace(/,/g, ""));
+    if (!(buy > 0) || !(sell > 0)) { m.textContent = "في سطر ناقص سعر الشراء أو المبيع."; return; }
+    if (buy > 2000) buy /= 100; if (sell > 2000) sell /= 100;
+    const id = base + "-SYP:" + city;
+    if (seen.has(id)) { m.textContent = "نفس العملة والمدينة مكررة مرتين."; return; }
+    seen.add(id); del.delete(id);
+    if (d.dataset.orig && d.dataset.orig !== id) del.add(d.dataset.orig);
+    rows.push({ id, buy: +buy.toFixed(4), sell: +sell.toFixed(4), city_ar: CITIES.find((c) => c[0] === city)[1], sort: ++i });
+  }
+  del.forEach((id) => rows.push({ id, delete: true }));
+  m.textContent = "عم احفظ…";
+  const r = await fetch(S.u + "/rest/v1/rpc/sa3r_set_market_rates", { method: "POST", headers: { apikey: S.k, "Content-Type": "application/json" }, body: JSON.stringify({ p_key: key, p_rows: rows }) });
+  if (r.ok) { try { $("#rem").checked ? localStorage.setItem("sa3r_admin", key) : localStorage.removeItem("sa3r_admin"); } catch {} del.clear(); m.textContent = "✓ انحفظ. الأسعار ظهرت بالموقع هلق."; load(); }
+  else m.textContent = r.status === 403 || r.status === 401 ? "المفتاح غلط." : "ما انحفظ — تأكد من الأرقام وجرب مرة تانية.";
+};
+load();
+</script>`,
+  });
   page("about.html", {
     title: `من نحن — ${CFG.name}`, desc: `عن موقع ${CFG.name}.`,
     body: `<article class="art"><h1>من نحن</h1><p>${esc(CFG.name)} موقع عربي بيعرض سعر الدولار واليورو والذهب مقابل الليرة التركية والليرة السورية، بشكل بسيط وسريع على الهاتف.</p>
@@ -342,7 +442,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 for (const p of pages) { const f = path.join(OUT, p.file); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, layout(p)); }
 for (const f of ["core.js", "live.js", "style.css", "favicon.svg", "og.png"]) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
-fs.writeFileSync(path.join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `<url><loc>${BASE}${p.url}</loc><lastmod>${iso(new Date(DATA.ts))}</lastmod><changefreq>${p.file.startsWith("guides") || /about|privacy/.test(p.file) ? "monthly" : "hourly"}</changefreq></url>`).join("\n")}\n</urlset>\n`);
+fs.writeFileSync(path.join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.filter((p) => !p.noindex).map((p) => `<url><loc>${BASE}${p.url}</loc><lastmod>${iso(new Date(DATA.ts))}</lastmod><changefreq>${p.file.startsWith("guides") || /about|privacy/.test(p.file) ? "monthly" : "hourly"}</changefreq></url>`).join("\n")}\n</urlset>\n`);
 fs.writeFileSync(path.join(OUT, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${BASE}/sitemap.xml\n`);
 if (CFG.appAdsTxt) fs.writeFileSync(path.join(OUT, "app-ads.txt"), CFG.appAdsTxt.trim() + "\n");
 if (CFG.adsTxt) fs.writeFileSync(path.join(OUT, "ads.txt"), CFG.adsTxt.trim() + "\n");

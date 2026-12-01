@@ -1,5 +1,5 @@
 /* بيجيب أحدث الأسعار بالمتصفح وبيحدّث الأرقام، وبيشغّل المحوّل. */
-import { cross, gram, ozUsd, fmt, fmtPct, merge, CUR } from "./core.js";
+import { cross, crossOfficial, gram, silverGram, ozUsd, fmt, fmtPct, merge, marketMap, CUR } from "./core.js";
 
 let R = (window.__R && window.__R.r) || {};
 const prevDay = {};
@@ -10,6 +10,9 @@ function evalF(f, r) {
   if (t === "c") { const g = gram(r, +b, c); return g == null ? null : g * +a; }
   if (t === "m") { const x = cross(r, b, c); return x == null ? null : x * +a; }
   if (t === "oz") return ozUsd(r);
+  if (t === "s") return silverGram(r, a);
+  if (t === "so") { const x = cross(r, "USD", a); return x == null || !r.XAG ? null : x / r.XAG; }
+  if (t === "o") return crossOfficial(r, a, b);
   return null;
 }
 function paint(flash) {
@@ -36,7 +39,8 @@ async function refresh() {
   ]);
   const n = merge(er, fz);
   if (!n.TRY) return;
-  if (!n.XAU && R.XAU) n.XAU = R.XAU;
+  // المعادن والسوق السوري بيجوا من مصادرهم اللحظية — منحافظ عليهم
+  for (const k of ["XAU", "XAG", "M"]) if (R[k]) n[k] = R[k];
   R = n;
   const t = er && er.time_last_update_unix ? er.time_last_update_unix * 1000 : Date.now();
   const el = document.querySelector("[data-ts]");
@@ -64,5 +68,33 @@ if (on && nn) {
   nn.addEventListener("input", () => { const v = p(nn.value); on.value = isFinite(v) ? Math.round(v * 100) : ""; });
 }
 
+// المعادن لحظياً: كل دقيقة (xaus.com)
+async function metals(flash) {
+  const x = await j("https://xaus.com/api/v1/spot?compact=1");
+  if (!x || !(x.spot_usd_oz > 0)) return;
+  R.XAU = 1 / x.spot_usd_oz; if (x.silver_usd_oz > 0) R.XAG = 1 / x.silver_usd_oz;
+  document.querySelectorAll("[data-live]").forEach((e) => e.classList.add("on"));
+  paint(flash);
+}
+// سعر السوق لليرة السورية (من صفحة الإدارة)
+async function market(flash) {
+  const S = window.__SB; if (!S) return;
+  let rows = null;
+  try { const r = await fetch(`${S.u}/rest/v1/market_rates?select=*&order=sort.asc`, { headers: { apikey: S.k }, cache: "no-store" }); if (r.ok) rows = await r.json(); } catch {}
+  if (!rows || !rows.length) return;
+  R.M = marketMap(rows);
+  let latest = "";
+  rows.forEach((x) => {
+    for (const side of ["buy", "sell"]) { const el = document.querySelector(`[data-mk="${x.id}:${side}"]`); if (el) { const t = fmt(+x[side], 2); if (el.textContent !== t) { el.textContent = t; if (flash) { el.classList.remove("fresh"); void el.offsetWidth; el.classList.add("fresh"); } } } }
+    if (x.updated_at > latest) latest = x.updated_at;
+  });
+  const te = document.querySelector("[data-mkt-ts]");
+  if (te && latest) te.textContent = new Date(latest).toLocaleString("ar-u-nu-latn", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false });
+  paint(flash);
+}
+
 conv();
-refresh();
+Promise.all([refresh(), market(false)]).then(() => metals(true));
+setInterval(() => { if (!document.hidden) metals(true); }, 60_000);
+setInterval(() => { if (!document.hidden) market(true); }, 5 * 60_000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { metals(true); market(true); } });
