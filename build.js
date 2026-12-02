@@ -116,6 +116,7 @@ ${noindex ? '<meta name="robots" content="noindex,nofollow">' : `<link rel="cano
 <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700&family=Reem+Kufi:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css?v=${BUILD_V}">
 ${schema.map((s) => `<script type="application/ld+json">${JSON.stringify(s)}</script>`).join("\n")}
+${CFG.googleSiteVerification ? `<meta name="google-site-verification" content="${esc(CFG.googleSiteVerification)}">` : ""}${CFG.bingSiteVerification ? `<meta name="msvalidate.01" content="${esc(CFG.bingSiteVerification)}">` : ""}
 ${CFG.headHtml || ""}
 </head>
 <body>
