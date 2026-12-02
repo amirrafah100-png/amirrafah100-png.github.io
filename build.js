@@ -1,7 +1,7 @@
 /* سعر اليوم — يبني الموقع الثابت (site/) من أسعار حقيقية. تشغيل: node build.js  — للمعاينة بدون إنترنت: node build.js --mock */
 import fs from "node:fs";
 import path from "node:path";
-import { CUR, VS_TRY, KARATS, TR_COINS, cross, crossOfficial, gram, silverGram, ozUsd, fmt, pct, fmtPct, spark, merge, sypNew, marketMap, mid } from "./core.js";
+import { CUR, VS_TRY, KARATS, TR_COINS, renderBody, cross, crossOfficial, gram, silverGram, ozUsd, fmt, pct, fmtPct, spark, merge, sypNew, marketMap, mid } from "./core.js";
 import { GUIDES } from "./guides.js";
 import { DEFAULT_FEEDS, fetchNews, mockNews, tickerOf } from "./news.js";
 
@@ -49,8 +49,9 @@ async function load() {
   const mh = (await getJson(`${SB}/rest/v1/market_rates_history?select=rate_id,buy,sell,at&order=at.asc&at=gte.${iso(new Date(Date.now() - 32 * 864e5))}`, true)) || [];
   attachMarketHistory(hist, market, mh);
   hist.push({ d: iso(today), r: now });
+  const posts = (await getJson(`${SB}/rest/v1/site_posts?select=*&published=eq.true&order=created_at.desc&limit=100`, true)) || [];
   const news = await fetchNews(CFG.newsFeeds && CFG.newsFeeds.length ? CFG.newsFeeds : DEFAULT_FEEDS).catch(() => []);
-  return { now, hist, market, news, ts: Date.now(), src: { er: !!er, fz: !!fz, spot: !!spot } };
+  return { now, hist, market, news, posts, ts: Date.now(), src: { er: !!er, fz: !!fz, spot: !!spot } };
 }
 const SB = "https://skkvhplchwxjdaoxoacw.supabase.co";
 const SBKEY = "sb_publishable_M94vRMvLxnbjVbSJ5E1Fqw_gvugmIYO";
@@ -61,6 +62,13 @@ function attachMarketHistory(hist, market, mh) {
   mh.forEach((h) => { const base = h.rate_id.split("-")[0]; if (primary[base] !== h.rate_id) return; (byDay[h.at.slice(0, 10)] ||= {})[base] = mid(h); });
   let last = {};
   hist.forEach((h) => { last = { ...last, ...(byDay[h.d] || {}) }; if (Object.keys(last).length) h.r.M = { ...last }; });
+}
+function mockPosts(ts) {
+  return [
+    { id: "1", slug: "20261201-a1b2c3", title: "تقرير اليوم: الذهب قريب من أعلى مستوياته والدولار مستقر في دمشق", summary: "نظرة سريعة على حركة الذهب والليرة السورية والتركية خلال الأسبوع، وشو منتوقع للأيام الجاية.",
+      body: "## الذهب\n\nحافظ الذهب على مستوياته المرتفعة هالأسبوع، وغرام **عيار 21** بإسطنبول صار قريب من 5,000 ليرة.\n\n## الليرة السورية\n\n- دمشق: استقرار بين 117 و118\n- حلب: فرق بسيط عن دمشق\n\nالمصدر: [سعر اليوم](https://amirrafah100-png.github.io)",
+      image_url: null, category: "gold", syria: true, turkey: true, published: true, created_at: new Date(ts - 90 * 60e3).toISOString(), updated_at: new Date(ts - 90 * 60e3).toISOString() },
+  ];
 }
 function mock() {
   const base = { TRY: 42.35, EUR: 0.861, GBP: 0.752, SAR: 3.75, AED: 3.6725, KWD: 0.3069, QAR: 3.64, JOD: 0.709, IQD: 1309, EGP: 47.6, CHF: 0.802, LBP: 89500, SYP: 11050, XAU: 1 / 4210 };
@@ -80,7 +88,7 @@ function mock() {
   hist.forEach((h, i) => { h.r.M = { USD: 117.35 * (1 - (30 - i) * 0.0009), TRY: 2.775, EUR: 136 }; h.r.XAG = 1 / 52.4; });
   hist[hist.length - 1].r.M = marketMap(market);
   const ts = Date.UTC(2026, 11, 1, 11, 0);
-  return { now: hist[hist.length - 1].r, hist, market, news: mockNews(ts), ts, src: { er: true, fz: true } };
+  return { now: hist[hist.length - 1].r, hist, market, news: mockNews(ts), posts: mockPosts(ts), ts, src: { er: true, fz: true } };
 }
 
 // ---------------------------------------------------------------- أدوات
@@ -100,7 +108,7 @@ const slug = (p) => `${p.from.toLowerCase()}-${p.to.toLowerCase()}`;
 const pairTitle = (p) => `سعر ${CUR[p.from].short} مقابل ${p.to === "SYP" ? "الليرة السورية" : "الليرة التركية"} اليوم`;
 
 // ---------------------------------------------------------------- القطع
-function layout({ title, desc, url, body, schema = [], active = "", noindex = false }) {
+function layout({ title, desc, url, body, schema = [], active = "", noindex = false, image = "" }) {
   const nav = [["/", "الرئيسية", "home"], ["/usd-try.html", "الدولار والليرة", "usd"], ["/usd-syp.html", "الليرة السورية", "syp"], ["/gold-turkey.html", "الذهب", "gold"], ["/news.html", "أخبار", "news"], ["/guides/", "أدلة", "guides"]];
   const full = `${BASE}${url}`;
   return `<!doctype html>
@@ -112,7 +120,7 @@ function layout({ title, desc, url, body, schema = [], active = "", noindex = fa
 <meta name="description" content="${esc(desc)}">
 ${noindex ? '<meta name="robots" content="noindex,nofollow">' : `<link rel="canonical" href="${full}">`}
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${full}"><meta property="og:image" content="${BASE}/og.png"><meta property="og:locale" content="ar_AR"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:url" content="${full}"><meta property="og:image" content="${esc(image || BASE + "/og.png")}"><meta property="og:locale" content="ar_AR"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0E4A35" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0B1511" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -361,16 +369,105 @@ ${ad("bottom")}`,
   }
 
   page("admin-rates.html", {
-    title: `إدارة سعر السوق — ${CFG.name}`, desc: "", noindex: true,
-    body: `<section class="adm"><h1>سعر السوق لليرة السورية</h1>
-<p class="muted">اكتب سعر الشراء والمبيع بالليرة <b>الجديدة</b>. إذا كتبت بالقديمة (رقم أكبر من 2000) بنحوّله لحاله. أول مدينة لكل عملة هي اللي بتنحسب فيها باقي الأسعار بالموقع.</p>
+    title: `الإدارة — ${CFG.name}`, desc: "", noindex: true,
+    body: `<section class="adm"><h1>إدارة الموقع</h1>
 <div class="key"><label class="vh" for="k">مفتاح الإدارة</label><input id="k" type="password" autocomplete="current-password" placeholder="مفتاح الإدارة (نفس مفتاح لوحة Balanzo)"><label class="muted small"><input id="rem" type="checkbox" checked> احفظه على هالجهاز</label></div>
+<div class="ntabs adm-tabs" role="tablist"><button type="button" role="tab" data-pane="rates" aria-pressed="true">💱 سعر السوق</button><button type="button" role="tab" data-pane="posts" aria-pressed="false">📰 الأخبار والمقالات</button></div>
+<div id="pane-rates">
+<p class="muted">اكتب سعر الشراء والمبيع بالليرة <b>الجديدة</b>. إذا كتبت بالقديمة (رقم أكبر من 2000) بنحوّله لحاله. أول مدينة لكل عملة هي اللي بتنحسب فيها باقي الأسعار بالموقع.</p>
 <div class="rows" id="rows"></div>
 <div class="bar"><button type="button" id="add">+ أضف مدينة</button><button type="button" id="save" class="pri">حفظ ونشر</button></div>
 <p class="msg" id="msg" role="status"></p>
+</div>
+<div id="pane-posts" hidden>
+<div class="bar" style="margin-top:0"><button type="button" id="pnew" class="pri">+ خبر جديد</button><button type="button" id="pload">تحديث القائمة</button></div>
+<form id="pform" class="pform" hidden onsubmit="return false">
+  <input type="hidden" id="pid">
+  <label>العنوان<input id="ptitle" maxlength="200" required></label>
+  <label>ملخص قصير (بيطلع بقائمة الأخبار وبنتائج البحث)<textarea id="psum" rows="2" maxlength="400"></textarea></label>
+  <div class="prow"><label>القسم<select id="pcat"><option value="gold">ذهب</option><option value="fx">عملات</option><option value="econ" selected>اقتصاد</option></select></label>
+    <label class="chk"><input type="checkbox" id="psy"> سوريا</label><label class="chk"><input type="checkbox" id="ptr"> تركيا</label></div>
+  <label>الصورة (اختياري)<input type="file" id="pimgf" accept="image/jpeg,image/png,image/webp"></label>
+  <div class="pimg"><img id="pimg" alt="" hidden><input id="pimgu" type="url" placeholder="أو الصق رابط صورة https://…" dir="ltr"><button type="button" id="pimgx" class="del" hidden>إزالة الصورة</button></div>
+  <label>نص الخبر<textarea id="pbody" rows="12" placeholder="سطر فاضي بين الفقرات.\n## عنوان فرعي\n- نقطة\n**نص عريض**\n[اسم المصدر](https://رابط)"></textarea></label>
+  <label class="chk"><input type="checkbox" id="ppub" checked> منشور (إذا شلت الصح بيضل مسودة)</label>
+  <div class="bar"><button type="button" id="psave" class="pri">حفظ ونشر</button><button type="button" id="pcancel">إلغاء</button><button type="button" id="pdel" class="del" hidden>حذف الخبر</button></div>
+</form>
+<p class="msg" id="pmsg" role="status"></p>
+<div id="plist" class="plist"></div>
+</div>
 </section>
 <script type="module">
 const S = window.__SB, $ = (s) => document.querySelector(s);
+const keyOf = () => $("#k").value.trim();
+const rpc = (fn, body) => fetch(S.u + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: S.k, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const remember = () => { try { $("#rem").checked ? localStorage.setItem("sa3r_admin", keyOf()) : localStorage.removeItem("sa3r_admin"); } catch {} };
+document.querySelectorAll(".adm-tabs button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll(".adm-tabs button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  $("#pane-rates").hidden = b.dataset.pane !== "rates"; $("#pane-posts").hidden = b.dataset.pane !== "posts";
+  if (b.dataset.pane === "posts") loadPosts();
+});
+// ---------------- الأخبار
+const CAT = { gold: "ذهب", fx: "عملات", econ: "اقتصاد" };
+let posts = [];
+const e = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+async function loadPosts() {
+  const m = $("#pmsg"); if (keyOf().length < 20) { m.textContent = "اكتب مفتاح الإدارة فوق، وبعدين «تحديث القائمة»."; return; }
+  const r = await rpc("sa3r_admin_posts", { p_key: keyOf() });
+  if (!r.ok) { m.textContent = r.status === 403 || r.status === 401 ? "المفتاح غلط." : "ما قدرت جيب الأخبار."; return; }
+  remember(); posts = await r.json();
+  $("#plist").innerHTML = posts.length ? posts.map((p) => '<button type="button" class="pitem" data-id="' + p.id + '">' + (p.image_url ? '<img src="' + e(p.image_url) + '" alt="">' : '<span class="noimg">📰</span>') +
+    '<span><b>' + e(p.title) + '</b><small>' + (p.published ? "منشور" : "مسودة") + " · " + CAT[p.category] + " · " + new Date(p.created_at).toLocaleString("ar-u-nu-latn", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }) + '</small></span></button>').join("") : '<p class="muted">ما في أخبار لسا. اضغط «+ خبر جديد».</p>';
+  document.querySelectorAll(".pitem").forEach((b) => b.onclick = () => edit(posts.find((p) => p.id === b.dataset.id)));
+}
+function setImg(u) { $("#pimgu").value = u || ""; $("#pimg").src = u || ""; $("#pimg").hidden = !u; $("#pimgx").hidden = !u; }
+function edit(p) {
+  p = p || { category: "econ", published: true };
+  $("#pform").hidden = false; $("#pid").value = p.id || ""; $("#ptitle").value = p.title || ""; $("#psum").value = p.summary || ""; $("#pbody").value = p.body || "";
+  $("#pcat").value = p.category; $("#psy").checked = !!p.syria; $("#ptr").checked = !!p.turkey; $("#ppub").checked = p.published !== false; setImg(p.image_url);
+  $("#pdel").hidden = !p.id; $("#pmsg").textContent = ""; $("#ptitle").focus(); $("#pform").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("#pnew").onclick = () => edit(); $("#pload").onclick = loadPosts; $("#pcancel").onclick = () => { $("#pform").hidden = true; };
+$("#pimgu").oninput = () => { const u = $("#pimgu").value.trim(); $("#pimg").src = u; $("#pimg").hidden = !/^https:[/][/]/.test(u); $("#pimgx").hidden = !u; };
+$("#pimgx").onclick = () => { setImg(""); $("#pimgf").value = ""; };
+// ضغط الصورة على الهاتف قبل الرفع (أعرض 1600px، JPEG)
+async function shrink(file) {
+  const img = await createImageBitmap(file); const s = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return await new Promise((res) => c.toBlob(res, "image/jpeg", 0.85));
+}
+$("#pimgf").onchange = async () => {
+  const f = $("#pimgf").files[0]; if (!f) return; const m = $("#pmsg");
+  if (keyOf().length < 20) { m.textContent = "اكتب مفتاح الإدارة أول."; return; }
+  m.textContent = "عم ارفع الصورة…";
+  try {
+    const blob = await shrink(f);
+    const r = await fetch(S.u + "/functions/v1/sa3r-upload", { method: "POST", headers: { "x-admin-key": keyOf(), "Content-Type": "image/jpeg" }, body: blob });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error);
+    setImg(j.url); m.textContent = "✓ انرفعت الصورة.";
+  } catch (x) { m.textContent = x.message === "key" ? "المفتاح غلط." : "ما انرفعت الصورة — جرّب صورة أصغر (JPG أو PNG)."; }
+};
+$("#psave").onclick = async () => {
+  const m = $("#pmsg"); const title = $("#ptitle").value.trim();
+  if (keyOf().length < 20) { m.textContent = "اكتب مفتاح الإدارة أول."; return; }
+  if (title.length < 3) { m.textContent = "اكتب عنوان للخبر."; return; }
+  const img = $("#pimgu").value.trim();
+  if (img && !/^https:[/][/]/.test(img)) { m.textContent = "رابط الصورة لازم يبلش بـ https://"; return; }
+  m.textContent = "عم احفظ…";
+  const r = await rpc("sa3r_save_post", { p_key: keyOf(), p_post: { id: $("#pid").value, title, summary: $("#psum").value.trim(), body: $("#pbody").value, image_url: img,
+    category: $("#pcat").value, syria: $("#psy").checked, turkey: $("#ptr").checked, published: $("#ppub").checked } });
+  if (!r.ok) { m.textContent = r.status === 403 || r.status === 401 ? "المفتاح غلط." : "ما انحفظ — تأكد من النص (العنوان لحد 200 حرف والملخص لحد 400)."; return; }
+  const p = await r.json(); remember(); $("#pform").hidden = true;
+  m.innerHTML = '✓ انحفظ. ' + (p.published ? 'بيظهر بصفحة الأخبار هلق: <a href="/news/p.html#' + p.slug + '" target="_blank">افتح الخبر</a>' : "انحفظ كمسودة.");
+  loadPosts();
+};
+$("#pdel").onclick = async () => {
+  if (!confirm("أكيد بدك تحذف هالخبر؟")) return;
+  const r = await rpc("sa3r_delete_post", { p_key: keyOf(), p_id: $("#pid").value });
+  $("#pmsg").textContent = r.ok ? "✓ انحذف." : "ما انحذف."; if (r.ok) { $("#pform").hidden = true; loadPosts(); }
+};
+// ---------------- سعر السوق
 const CITIES = [["damascus","دمشق"],["aleppo","حلب"],["idlib","إدلب"],["homs","حمص"],["hama","حماة"],["latakia","اللاذقية"],["tartus","طرطوس"],["daraa","درعا"],["sweida","السويداء"],["deirezzor","دير الزور"],["hasakah","الحسكة"],["qamishli","القامشلي"],["raqqa","الرقة"],["azaz","اعزاز"],["albab","الباب"],["afrin","عفرين"]];
 const BASES = [["USD","دولار"],["EUR","يورو"],["TRY","ليرة تركية"],["SAR","ريال سعودي"]];
 const del = new Set();
@@ -460,23 +557,70 @@ function newsItem(n, big = false) {
 </article>`;
 }
 function newsStrip() {
-  const list = (DATA.news || []).slice(0, 4);
-  if (!list.length) return "";
-  return `<section class="nstrip" aria-labelledby="ns-h"><div class="sec-hd"><h2 id="ns-h">آخر الأخبار</h2><a href="/news.html">كل الأخبار</a></div><div class="ngrid">${list.map((n) => newsItem(n)).join("")}</div></section>`;
+  const own = (DATA.posts || []).slice(0, 2);
+  const list = (DATA.news || []).slice(0, 4 - own.length);
+  if (!own.length && !list.length) return "";
+  return `<section class="nstrip" aria-labelledby="ns-h"><div class="sec-hd"><h2 id="ns-h">آخر الأخبار</h2><a href="/news.html">كل الأخبار</a></div><div class="ngrid">${own.map((p) => postCard(p)).join("")}${list.map((n) => newsItem(n)).join("")}</div></section>`;
 }
 function newsPage() {
   const list = DATA.news || [];
-  const tabs = [["all", "الكل"], ["gold", "الذهب"], ["fx", "العملات"], ["syria", "سوريا"], ["turkey", "تركيا"], ["econ", "اقتصاد"]];
+  const tabs = [["all", "الكل"], ["ours", "أخبارنا"], ["gold", "الذهب"], ["fx", "العملات"], ["syria", "سوريا"], ["turkey", "تركيا"], ["econ", "اقتصاد"]];
   page("news.html", {
     title: `أخبار الذهب والدولار والليرة — ${CFG.name}`, desc: "آخر أخبار الذهب والعملات والاقتصاد في سوريا وتركيا من مصادر موثوقة، مع السعر الحالي جنب كل خبر.",
     active: "news", schema: [crumbs([["الرئيسية", "/"], ["أخبار", "/news.html"]])],
     body: `<header class="ph"><h1>أخبار الاقتصاد</h1><p class="muted">آخر أخبار الذهب والدولار والليرة السورية والتركية، من مصادرها مباشرة. بتتحدث كل ساعتين.</p></header>
 <div class="ntabs" role="toolbar" aria-label="تصفية الأخبار">${tabs.map(([k, t], i) => `<button type="button" data-tab="${k}" aria-pressed="${i === 0}">${t}</button>`).join("")}</div>
 ${ad("top")}
-${list.length ? `<div class="nlist">${list.map((n, i) => newsItem(n, i === 0)).join("")}</div><p class="nempty muted" hidden>ما في أخبار بهالقسم هلق.</p>` : `<p class="muted">ما في أخبار حالياً. ارجع بعد شوي.</p>`}
+<div class="plist-pub" id="ourposts">${(DATA.posts || []).map((p, i) => postCard(p, i === 0)).join("")}</div>
+${list.length ? `<h2 class="sub-h">من مصادر أخرى</h2><div class="nlist">${list.map((n) => newsItem(n, false)).join("")}</div>` : ""}<p class="nempty muted" hidden>ما في أخبار بهالقسم هلق.</p>
 <p class="muted small">العناوين والمقتطفات من مصادرها، والضغط على الخبر بيفتحه بموقعه الأصلي. ${CFG.name} مش مسؤول عن محتوى المواقع الخارجية.</p>
 ${ad("bottom")}`,
   });
+}
+
+
+// ---------------------------------------------------------------- أخبار الموقع (من صفحة الإدارة)
+const dateAr = (iso) => new Date(iso).toLocaleString("ar-u-nu-latn", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+function postCard(p, big = false) {
+  const tags = [CAT_AR[p.category], p.syria ? "سوريا" : "", p.turkey ? "تركيا" : ""].filter(Boolean);
+  const keys = [p.category, p.syria ? "syria" : "", p.turkey ? "turkey" : "", "ours"].filter(Boolean).join(" ");
+  return `<article class="pcard${big ? " big" : ""}" data-cat="${keys}">
+  <a class="pc-a" href="/news/${esc(p.slug)}.html">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy">` : `<span class="pc-ph" aria-hidden="true">${SEAL}</span>`}
+  <span class="pc-t"><span class="ntag">${tags.map(esc).join(" · ")}</span><h3>${esc(p.title)}</h3>${p.summary ? `<span class="pc-s">${esc(p.summary)}</span>` : ""}
+  <span class="nsrc"><span>${esc(CFG.name)}</span><time datetime="${esc(p.created_at)}" data-ago>${ago(p.created_at)}</time></span></span></a>
+</article>`;
+}
+function postPages() {
+  for (const p of DATA.posts || []) {
+    const chip = newsChip({ cat: p.category, syria: p.syria, turkey: p.turkey });
+    const more = (DATA.posts || []).filter((x) => x.slug !== p.slug).slice(0, 4);
+    page(`news/${p.slug}.html`, {
+      title: `${p.title} — ${CFG.name}`, desc: p.summary || p.title, active: "news", image: p.image_url || "",
+      schema: [{ "@context": "https://schema.org", "@type": "NewsArticle", headline: p.title, description: p.summary || "", inLanguage: "ar", datePublished: p.created_at, dateModified: p.updated_at || p.created_at,
+        ...(p.image_url ? { image: [p.image_url] } : {}), author: { "@type": "Organization", name: CFG.name, url: BASE + "/" }, publisher: { "@type": "Organization", name: CFG.name, logo: { "@type": "ImageObject", url: BASE + "/og.png" } }, mainEntityOfPage: `${BASE}/news/${p.slug}.html` },
+        crumbs([["الرئيسية", "/"], ["أخبار", "/news.html"], [p.title, `/news/${p.slug}.html`]])],
+      body: `<div class="cols post-cols"><article class="art post"><p class="crumb"><a href="/news.html">أخبار</a></p>
+<h1>${esc(p.title)}</h1>
+<p class="post-meta"><span>${esc(CFG.name)}</span> <time datetime="${esc(p.created_at)}">${dateAr(p.created_at)}</time>${chip ? ` ${chip}` : ""}</p>
+${p.summary ? `<p class="lead">${esc(p.summary)}</p>` : ""}
+${p.image_url ? `<figure class="post-img"><img src="${esc(p.image_url)}" alt="${esc(p.title)}"></figure>` : ""}
+${ad("inline")}
+<div class="post-body">${renderBody(p.body)}</div>
+</article>
+<aside>${quickBox()}${more.length ? `<section class="more"><h2>أخبار تانية</h2>${more.map((x) => `<a href="/news/${esc(x.slug)}.html">${esc(x.title)}</a>`).join("")}</section>` : ""}</aside></div>
+${ad("bottom")}`,
+    });
+  }
+  // عارض فوري للأخبار الجديدة قبل ما ينبنى الموقع من جديد
+  page("news/p.html", {
+    title: `خبر — ${CFG.name}`, desc: "", noindex: true, active: "news",
+    body: `<div class="cols post-cols"><article class="art post" id="livepost"><p class="muted">عم يحمّل الخبر…</p></article><aside>${quickBox()}</aside></div>`,
+  });
+}
+function quickBox() {
+  const rows = [["دولار ← تركي", "x USD TRY", cross(DATA.now, "USD", "TRY"), "/usd-try.html"], ["دولار ← سوري", "x USD SYP", cross(DATA.now, "USD", "SYP"), "/usd-syp.html"],
+    ["تركي ← سوري", "x TRY SYP", cross(DATA.now, "TRY", "SYP"), "/try-syp.html"], ["غرام 24 بالتركي", "g 0.999 TRY", gram(DATA.now, 0.999, "TRY"), "/gold-turkey.html"], ["غرام 21 بالسوري", "g 0.875 SYP", gram(DATA.now, 0.875, "SYP"), "/gold-syria.html"]];
+  return `<section class="qbox"><h2>أسعار هلق</h2>${rows.map(([l, f, val, h]) => `<a href="${h}"><span>${l}</span><b>${v(f, val)}</b></a>`).join("")}</section>`;
 }
 
 function guidesStrip() {
@@ -488,6 +632,7 @@ DATA = await load();
 BUILD_V = String(DATA.ts).slice(-6);
 buildPages();
 newsPage();
+postPages();
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 for (const p of pages) { const f = path.join(OUT, p.file); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, layout(p)); }
@@ -500,4 +645,4 @@ if (CFG.appAdsTxt) fs.writeFileSync(path.join(OUT, "app-ads.txt"), CFG.appAdsTxt
 if (CFG.adsTxt) fs.writeFileSync(path.join(OUT, "ads.txt"), CFG.adsTxt.trim() + "\n");
 fs.writeFileSync(path.join(OUT, ".nojekyll"), "");
 fs.writeFileSync(path.join(OUT, "404.html"), layout({ title: `الصفحة مش موجودة — ${CFG.name}`, desc: "", url: "/404.html", body: `<article class="art"><h1>الصفحة مش موجودة</h1><p>يمكن الرابط تغيّر. ارجع على <a href="/">الرئيسية</a> وشوف أسعار اليوم.</p></article>` }));
-console.log(`✓ ${(DATA.news || []).length} خبر — ${pages.length} صفحة — ${when(DATA.ts)} — USD/TRY ${fmt(cross(DATA.now, "USD", "TRY"))} — SYP ${fmt(sypNew(DATA.now))}`);
+console.log(`✓ ${(DATA.posts || []).length} خبر خاص — ${(DATA.news || []).length} خبر — ${pages.length} صفحة — ${when(DATA.ts)} — USD/TRY ${fmt(cross(DATA.now, "USD", "TRY"))} — SYP ${fmt(sypNew(DATA.now))}`);

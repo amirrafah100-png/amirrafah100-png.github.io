@@ -98,3 +98,17 @@ export function merge(er, fz) {
   if (er && er.rates) for (const [k, v] of Object.entries(er.rates)) out[k] = v;
   return out;
 }
+
+/** نص المقال (كتابة بسيطة) → HTML آمن: فقرات بسطر فاضي، «## عنوان»، «- قائمة»، **عريض**، [نص](https://رابط). */
+export function renderBody(text) {
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const inline = (s) => esc(s)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\[([^\]]{1,120})\]\((https:\/\/[^\s)]{4,300})\)/g, (_, t, u) => `<a href="${u}" target="_blank" rel="noopener nofollow">${t}</a>`);
+  return String(text || "").replace(/\r/g, "").split(/\n{2,}/).map((b) => b.trim()).filter(Boolean).map((b) => {
+    if (/^##\s+/.test(b)) return `<h2>${inline(b.replace(/^##\s+/, ""))}</h2>`;
+    const lines = b.split("\n");
+    if (lines.every((l) => /^[-•]\s+/.test(l))) return `<ul>${lines.map((l) => `<li>${inline(l.replace(/^[-•]\s+/, ""))}</li>`).join("")}</ul>`;
+    return `<p>${lines.map(inline).join("<br>")}</p>`;
+  }).join("\n");
+}

@@ -223,3 +223,54 @@ section>.board{margin-top:4px}
 .ntabs button{font:inherit;font-size:14.5px;white-space:nowrap;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px}
 .ntabs button[aria-pressed=true]{background:var(--note);border-color:var(--note);color:var(--noteInk)}
 .nitem[hidden]{display:none}
+
+/* أخبار الموقع */
+.plist-pub{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:8px}
+@media (max-width:900px){.plist-pub{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.plist-pub{grid-template-columns:1fr}}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.pcard[hidden]{display:none}
+.pc-a{display:flex;flex-direction:column;height:100%;text-decoration:none}
+.pc-a img,.pc-ph{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--note2)}
+.pc-ph{display:flex;align-items:center;justify-content:center;color:#D9B25A;background:radial-gradient(120% 140% at 80% 50%,var(--note),var(--note2))}
+.pc-ph svg{width:56px;height:56px}
+.pc-t{display:flex;flex-direction:column;gap:6px;padding:14px 16px 16px;flex:1}
+.pc-t h3{font:600 17px/1.55 "Readex Pro",sans-serif;margin:0}
+.pc-a:hover h3{text-decoration:underline}
+.pc-s{color:var(--muted);font-size:14.5px;line-height:1.65}
+.pcard .nsrc{margin-top:auto}
+.pcard.big{grid-column:1/-1}
+.pcard.big .pc-a{flex-direction:row}
+.pcard.big .pc-a img,.pcard.big .pc-ph{width:55%;aspect-ratio:auto;min-height:260px}
+.pcard.big h3{font:700 clamp(21px,3.4vw,28px)/1.45 "Reem Kufi","Readex Pro",sans-serif}
+@media (max-width:720px){.pcard.big .pc-a{flex-direction:column}.pcard.big .pc-a img,.pcard.big .pc-ph{width:100%;aspect-ratio:16/9;min-height:0}}
+.sub-h{font-size:18px;margin:26px 0 12px;color:var(--muted)}
+.ngrid .pcard .pc-a img,.ngrid .pcard .pc-ph{aspect-ratio:2/1}
+.post-cols{grid-template-columns:minmax(0,1fr) 320px}
+.post{max-width:none;margin:0}
+.post h1{font-size:clamp(25px,5vw,38px);line-height:1.35}
+.post-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;color:var(--muted);font-size:14px}
+.post-meta>span{font-weight:600;color:var(--ink)}
+.post-img{margin:16px 0}.post-img img{width:100%;border-radius:var(--r);display:block}
+.post-body{font-size:17.5px;line-height:1.95}
+.post-body h2{font-size:22px;margin:1.3em 0 .4em}
+.post-body ul{padding-inline-start:1.3em}
+.qbox{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.qbox h2{font-size:17px;margin:0 0 6px}
+.qbox a{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);text-decoration:none;font-size:14.5px}
+.qbox a b{font-weight:500}
+.more{margin-top:14px}.more h2{font-size:17px}
+.more a{display:block;padding:8px 0;border-top:1px solid var(--line);text-decoration:none;font-size:14.5px;line-height:1.6}
+/* محرر الأخبار */
+.pform{display:flex;flex-direction:column;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-top:14px}
+.pform label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:var(--muted)}
+.pform textarea{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;resize:vertical;line-height:1.7}
+.pform .chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
+.pform .chk input{width:auto;padding:0}
+.prow{display:flex;gap:16px;align-items:end;flex-wrap:wrap}
+.pimg{display:flex;flex-direction:column;gap:8px}.pimg img{max-width:100%;max-height:220px;object-fit:cover;border-radius:10px}
+.plist{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.pitem{display:flex;gap:12px;align-items:center;text-align:start;width:100%}
+.pitem img,.pitem .noimg{width:64px;height:48px;object-fit:cover;border-radius:8px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--paper)}
+.pitem span{display:flex;flex-direction:column;gap:2px;min-width:0}.pitem b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pitem small{color:var(--muted)}
+.adm-tabs{margin:4px 0 16px}
