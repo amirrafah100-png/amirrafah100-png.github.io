@@ -98,3 +98,21 @@ Promise.all([refresh(), market(false)]).then(() => metals(true));
 setInterval(() => { if (!document.hidden) metals(true); }, 60_000);
 setInterval(() => { if (!document.hidden) market(true); }, 5 * 60_000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { metals(true); market(true); } });
+
+// الأخبار: «منذ …» بتتحدث، وتبويبات التصفية
+function agoText(iso) {
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  return m < 1 ? "الآن" : m < 60 ? `منذ ${m} دقيقة` : m < 1440 ? `منذ ${Math.round(m / 60)} ساعة` : `منذ ${Math.round(m / 1440)} يوم`;
+}
+function ages() { document.querySelectorAll("time[data-ago]").forEach((t) => { t.textContent = agoText(t.getAttribute("datetime")); }); }
+ages(); setInterval(ages, 60_000);
+document.querySelectorAll(".ntabs button").forEach((b) => b.addEventListener("click", () => {
+  const k = b.dataset.tab;
+  document.querySelectorAll(".ntabs button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  let shown = 0;
+  document.querySelectorAll(".nlist .nitem").forEach((it) => { const ok = k === "all" || it.dataset.cat.split(" ").includes(k); it.hidden = !ok; if (ok) shown++; });
+  const e = document.querySelector(".nempty"); if (e) e.hidden = shown > 0;
+}));
+
+// على الهاتف: خلي القسم الحالي ظاهر بشريط الأقسام
+document.querySelector('.nav a[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" });

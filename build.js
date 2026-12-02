@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CUR, VS_TRY, KARATS, TR_COINS, cross, crossOfficial, gram, silverGram, ozUsd, fmt, pct, fmtPct, spark, merge, sypNew, marketMap, mid } from "./core.js";
 import { GUIDES } from "./guides.js";
+import { DEFAULT_FEEDS, fetchNews, mockNews, tickerOf } from "./news.js";
 
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
 const OUT = path.join(ROOT, "site");
@@ -48,7 +49,8 @@ async function load() {
   const mh = (await getJson(`${SB}/rest/v1/market_rates_history?select=rate_id,buy,sell,at&order=at.asc&at=gte.${iso(new Date(Date.now() - 32 * 864e5))}`, true)) || [];
   attachMarketHistory(hist, market, mh);
   hist.push({ d: iso(today), r: now });
-  return { now, hist, market, ts: Date.now(), src: { er: !!er, fz: !!fz, spot: !!spot } };
+  const news = await fetchNews(CFG.newsFeeds && CFG.newsFeeds.length ? CFG.newsFeeds : DEFAULT_FEEDS).catch(() => []);
+  return { now, hist, market, news, ts: Date.now(), src: { er: !!er, fz: !!fz, spot: !!spot } };
 }
 const SB = "https://skkvhplchwxjdaoxoacw.supabase.co";
 const SBKEY = "sb_publishable_M94vRMvLxnbjVbSJ5E1Fqw_gvugmIYO";
@@ -77,7 +79,8 @@ function mock() {
   ];
   hist.forEach((h, i) => { h.r.M = { USD: 117.35 * (1 - (30 - i) * 0.0009), TRY: 2.775, EUR: 136 }; h.r.XAG = 1 / 52.4; });
   hist[hist.length - 1].r.M = marketMap(market);
-  return { now: hist[hist.length - 1].r, hist, market, ts: Date.UTC(2026, 11, 1, 11, 0), src: { er: true, fz: true } };
+  const ts = Date.UTC(2026, 11, 1, 11, 0);
+  return { now: hist[hist.length - 1].r, hist, market, news: mockNews(ts), ts, src: { er: true, fz: true } };
 }
 
 // ---------------------------------------------------------------- أدوات
@@ -98,7 +101,7 @@ const pairTitle = (p) => `سعر ${CUR[p.from].short} مقابل ${p.to === "SYP
 
 // ---------------------------------------------------------------- القطع
 function layout({ title, desc, url, body, schema = [], active = "", noindex = false }) {
-  const nav = [["/", "الرئيسية", "home"], ["/usd-try.html", "الدولار والليرة", "usd"], ["/usd-syp.html", "الليرة السورية", "syp"], ["/gold-turkey.html", "الذهب", "gold"], ["/guides/", "أدلة", "guides"]];
+  const nav = [["/", "الرئيسية", "home"], ["/usd-try.html", "الدولار والليرة", "usd"], ["/usd-syp.html", "الليرة السورية", "syp"], ["/gold-turkey.html", "الذهب", "gold"], ["/news.html", "أخبار", "news"], ["/guides/", "أدلة", "guides"]];
   const full = `${BASE}${url}`;
   return `<!doctype html>
 <html lang="ar" dir="rtl">
@@ -134,7 +137,7 @@ ${body}
       <p class="muted">${esc(CFG.tagline)}</p></div>
     <div><b>العملات</b>${PAIRS.slice(0, 6).map((p) => `<a href="/${slug(p)}.html">${CUR[p.from].short} ← ${p.to === "SYP" ? "سوري" : "تركي"}</a>`).join("")}</div>
     <div><b>الليرة السورية</b>${PAIRS.filter((p) => p.to === "SYP").map((p) => `<a href="/${slug(p)}.html">${CUR[p.from].short} بالسوري</a>`).join("")}<a href="/gold-syria.html">الذهب في سوريا</a></div>
-    <div><b>الموقع</b><a href="/guides/">الأدلة</a><a href="/about.html">من نحن</a><a href="/privacy.html">الخصوصية وإخلاء المسؤولية</a></div>
+    <div><b>الموقع</b><a href="/news.html">الأخبار</a><a href="/guides/">الأدلة</a><a href="/about.html">من نحن</a><a href="/privacy.html">الخصوصية وإخلاء المسؤولية</a></div>
   </div>
   <p class="disc">الأسعار تقريبية للاطلاع فقط وقد تختلف عن أسعار البنوك ومحلات الصرافة والصاغة. مصادر البيانات: <a href="https://www.exchangerate-api.com" rel="noopener">Rates By Exchange Rate API</a> و<a href="https://github.com/fawazahmed0/exchange-api" rel="noopener">Exchange API</a>.</p>
   <p class="muted small">© ${new Date().getFullYear()} ${esc(CFG.name)}</p>
@@ -283,6 +286,7 @@ function buildPages() {
       body: `${note({ label: "الدولار بالليرة التركية", sub: "كم ليرة تركية بتساوي 1 دولار أمريكي", f: "x USD TRY", val: fn(N), series: histOf(fn), chg: changeOf(fn), unit: "₺" })}
 ${quick()}
 ${ad("top")}
+${newsStrip()}
 <div class="cols">
   <div>${converter()}<section aria-labelledby="b-h"><h2 id="b-h">العملات مقابل الليرة التركية</h2>${board("TRY")}</section></div>
   <aside>${goldPanel("TRY")}</aside>
@@ -431,6 +435,50 @@ ${CFG.email ? `<h2>التواصل</h2><p><a href="mailto:${esc(CFG.email)}">${es
   });
 }
 
+
+// ---------------------------------------------------------------- الأخبار
+const CAT_AR = { gold: "ذهب", fx: "عملات", econ: "اقتصاد" };
+function ago(iso) {
+  if (!iso) return "";
+  const m = Math.max(0, Math.round((DATA.ts - Date.parse(iso)) / 60000));
+  return m < 1 ? "الآن" : m < 60 ? `منذ ${m} دقيقة` : m < 1440 ? `منذ ${Math.round(m / 60)} ساعة` : `منذ ${Math.round(m / 1440)} يوم`;
+}
+function newsChip(n) {
+  const t = tickerOf(n);
+  if (t === "gold") { const fn = (r) => gram(r, 0.999, "USD"); const ch = changeOf(fn); return `<a class="nchip" href="/gold-turkey.html">الأونصة <b>${v("oz", ozUsd(DATA.now), 2)}</b> <span class="${ch > 0 ? "up" : ch < 0 ? "down" : ""}" data-chg="g 0.999 USD">${fmtPct(ch)}</span></a>`; }
+  if (t === "try" || t === "syp") { const to = t === "try" ? "TRY" : "SYP"; const fn = (r) => cross(r, "USD", to); const ch = changeOf(fn); return `<a class="nchip" href="/usd-${to.toLowerCase()}.html"><span lang="en">USD/${to}</span> <b>${v(`x USD ${to}`, fn(DATA.now))}</b> <span class="${ch > 0 ? "up" : ch < 0 ? "down" : ""}" data-chg="x USD ${to}">${fmtPct(ch)}</span></a>`; }
+  return "";
+}
+function newsItem(n, big = false) {
+  const tags = [CAT_AR[n.cat], n.syria ? "سوريا" : "", n.turkey ? "تركيا" : ""].filter(Boolean);
+  const keys = [n.cat, n.syria ? "syria" : "", n.turkey ? "turkey" : ""].filter(Boolean).join(" ");
+  return `<article class="nitem${big ? " big" : ""} c-${n.cat}" data-cat="${keys}">
+  <div class="nmeta"><span class="ntag">${tags.map(esc).join(" · ")}</span>${newsChip(n)}</div>
+  <h3><a href="${esc(n.link)}" target="_blank" rel="noopener nofollow ugc">${esc(n.title)}</a></h3>
+  ${big && n.desc ? `<p class="ndesc">${esc(n.desc)}</p>` : ""}
+  <p class="nsrc"><span>${esc(n.source)}</span>${n.date ? ` <time datetime="${esc(n.date)}" data-ago>${ago(n.date)}</time>` : ""}</p>
+</article>`;
+}
+function newsStrip() {
+  const list = (DATA.news || []).slice(0, 4);
+  if (!list.length) return "";
+  return `<section class="nstrip" aria-labelledby="ns-h"><div class="sec-hd"><h2 id="ns-h">آخر الأخبار</h2><a href="/news.html">كل الأخبار</a></div><div class="ngrid">${list.map((n) => newsItem(n)).join("")}</div></section>`;
+}
+function newsPage() {
+  const list = DATA.news || [];
+  const tabs = [["all", "الكل"], ["gold", "الذهب"], ["fx", "العملات"], ["syria", "سوريا"], ["turkey", "تركيا"], ["econ", "اقتصاد"]];
+  page("news.html", {
+    title: `أخبار الذهب والدولار والليرة — ${CFG.name}`, desc: "آخر أخبار الذهب والعملات والاقتصاد في سوريا وتركيا من مصادر موثوقة، مع السعر الحالي جنب كل خبر.",
+    active: "news", schema: [crumbs([["الرئيسية", "/"], ["أخبار", "/news.html"]])],
+    body: `<header class="ph"><h1>أخبار الاقتصاد</h1><p class="muted">آخر أخبار الذهب والدولار والليرة السورية والتركية، من مصادرها مباشرة. بتتحدث كل ساعتين.</p></header>
+<div class="ntabs" role="toolbar" aria-label="تصفية الأخبار">${tabs.map(([k, t], i) => `<button type="button" data-tab="${k}" aria-pressed="${i === 0}">${t}</button>`).join("")}</div>
+${ad("top")}
+${list.length ? `<div class="nlist">${list.map((n, i) => newsItem(n, i === 0)).join("")}</div><p class="nempty muted" hidden>ما في أخبار بهالقسم هلق.</p>` : `<p class="muted">ما في أخبار حالياً. ارجع بعد شوي.</p>`}
+<p class="muted small">العناوين والمقتطفات من مصادرها، والضغط على الخبر بيفتحه بموقعه الأصلي. ${CFG.name} مش مسؤول عن محتوى المواقع الخارجية.</p>
+${ad("bottom")}`,
+  });
+}
+
 function guidesStrip() {
   return `<section class="gstrip" aria-labelledby="g-h"><h2 id="g-h">افهم الأرقام</h2><div class="glist">${GUIDES.slice(0, 4).map((g) => `<a class="gitem" href="/guides/${g.slug}.html"><h3>${esc(g.title)}</h3><p>${esc(g.desc)}</p></a>`).join("")}</div></section>`;
 }
@@ -439,6 +487,7 @@ function guidesStrip() {
 DATA = await load();
 BUILD_V = String(DATA.ts).slice(-6);
 buildPages();
+newsPage();
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 for (const p of pages) { const f = path.join(OUT, p.file); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, layout(p)); }
@@ -451,4 +500,4 @@ if (CFG.appAdsTxt) fs.writeFileSync(path.join(OUT, "app-ads.txt"), CFG.appAdsTxt
 if (CFG.adsTxt) fs.writeFileSync(path.join(OUT, "ads.txt"), CFG.adsTxt.trim() + "\n");
 fs.writeFileSync(path.join(OUT, ".nojekyll"), "");
 fs.writeFileSync(path.join(OUT, "404.html"), layout({ title: `الصفحة مش موجودة — ${CFG.name}`, desc: "", url: "/404.html", body: `<article class="art"><h1>الصفحة مش موجودة</h1><p>يمكن الرابط تغيّر. ارجع على <a href="/">الرئيسية</a> وشوف أسعار اليوم.</p></article>` }));
-console.log(`✓ ${pages.length} صفحة — ${when(DATA.ts)} — USD/TRY ${fmt(cross(DATA.now, "USD", "TRY"))} — SYP ${fmt(sypNew(DATA.now))}`);
+console.log(`✓ ${(DATA.news || []).length} خبر — ${pages.length} صفحة — ${when(DATA.ts)} — USD/TRY ${fmt(cross(DATA.now, "USD", "TRY"))} — SYP ${fmt(sypNew(DATA.now))}`);
