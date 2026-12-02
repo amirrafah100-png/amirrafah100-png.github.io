@@ -1,12 +1,16 @@
 {
   "name": "سعر اليوم",
   "tagline": "سعر الدولار والذهب في تركيا وسوريا — محدّث تلقائياً.",
-  "baseUrl": "https://amirrafah100-png.github.io",
+  "baseUrl": "https://sooqrates.com",
   "email": "",
   "googleSiteVerification": "Je2hGx2ABrFLabJbO3ZiUZpTjEnsHQ9ejHHAZUnxPzo",
   "bingSiteVerification": "",
   "headHtml": "",
-  "ads": { "top": "", "inline": "", "bottom": "" },
+  "ads": {
+    "top": "",
+    "inline": "",
+    "bottom": ""
+  },
   "appAdsTxt": "google.com, pub-1038435049895583, DIRECT, f08c47fec0942fa0",
   "adsTxt": ""
 }
