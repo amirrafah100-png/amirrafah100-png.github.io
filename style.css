@@ -22,14 +22,14 @@ a:hover{text-decoration-color:currentColor}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .muted{color:var(--muted)}.small{font-size:13.5px}
 .num,[data-f]{font-variant-numeric:tabular-nums lining-nums;direction:ltr;unicode-bidi:isolate}
-h1,h2,h3{font-family:"Reem Kufi","Readex Pro",sans-serif;font-weight:700;line-height:1.3;margin:0 0 .5em}
+h1,h2,h3{font-family:"Readex Pro",system-ui,sans-serif;font-weight:600;line-height:1.4;margin:0 0 .5em;letter-spacing:-.005em}
 h2{font-size:22px}h3{font-size:17px}
 
 /* الشريط العلوي */
 .top{background:var(--note2);color:var(--noteInk)}
 .top-in{display:flex;align-items:center;gap:18px;min-height:60px}
 .brand{display:inline-flex;align-items:center;gap:9px;text-decoration:none}
-.brand .bn{font:700 21px/1 "Reem Kufi",sans-serif;letter-spacing:.01em}
+.brand .bn{font:700 20px/1 "Readex Pro",sans-serif}
 .brand .seal{display:inline-flex;color:var(--gold)}
 .top .brand .seal{color:#D9B25A}
 .nav{display:flex;gap:4px;margin-inline-start:auto;overflow-x:auto;scrollbar-width:none}
@@ -216,7 +216,7 @@ section>.board{margin-top:4px}
 .ndesc{margin:0;color:var(--muted);font-size:15px;line-height:1.7}
 .nlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .nlist .big{grid-column:1/-1;padding:22px 24px}
-.nlist .big h3{font:700 clamp(21px,4vw,28px)/1.45 "Reem Kufi","Readex Pro",sans-serif}
+.nlist .big h3{font:700 clamp(21px,4vw,28px)/1.45 "Readex Pro",sans-serif}
 @media (max-width:720px){.nlist{grid-template-columns:1fr}}
 .ntabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 16px;padding-bottom:2px}
 .ntabs::-webkit-scrollbar{display:none}
@@ -242,13 +242,14 @@ section>.board{margin-top:4px}
 .pcard.big{grid-column:1/-1}
 .pcard.big .pc-a{flex-direction:row}
 .pcard.big .pc-a img,.pcard.big .pc-ph{width:55%;aspect-ratio:auto;min-height:260px}
-.pcard.big h3{font:700 clamp(21px,3.4vw,28px)/1.45 "Reem Kufi","Readex Pro",sans-serif}
+.pcard.big h3{font:700 clamp(21px,3.4vw,28px)/1.45 "Readex Pro",sans-serif}
 @media (max-width:720px){.pcard.big .pc-a{flex-direction:column}.pcard.big .pc-a img,.pcard.big .pc-ph{width:100%;aspect-ratio:16/9;min-height:0}}
 .sub-h{font-size:18px;margin:26px 0 12px;color:var(--muted)}
 .ngrid .pcard .pc-a img,.ngrid .pcard .pc-ph{aspect-ratio:2/1}
 .post-cols{grid-template-columns:minmax(0,1fr) 320px}
+@media (max-width:900px){.post-cols{grid-template-columns:1fr}.post-cols>aside{order:2}}
 .post{max-width:none;margin:0}
-.post h1{font-size:clamp(25px,5vw,38px);line-height:1.35}
+.post h1{font-size:clamp(24px,6vw,36px);line-height:1.45;font-weight:700}
 .post-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;color:var(--muted);font-size:14px}
 .post-meta>span{font-weight:600;color:var(--ink)}
 .post-img{margin:16px 0}.post-img img{width:100%;border-radius:var(--r);display:block}
