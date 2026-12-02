@@ -443,6 +443,8 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 for (const p of pages) { const f = path.join(OUT, p.file); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, layout(p)); }
 for (const f of ["core.js", "live.js", "style.css", "favicon.svg", "og.png"]) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
+// ملفات التحقق من محركات البحث (google….html / BingSiteAuth.xml) إذا انرفعت للمستودع
+for (const f of fs.readdirSync(ROOT)) if (/^google[0-9a-f]+\.html$/i.test(f) || f === "BingSiteAuth.xml") fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
 fs.writeFileSync(path.join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.filter((p) => !p.noindex).map((p) => `<url><loc>${BASE}${p.url}</loc><lastmod>${iso(new Date(DATA.ts))}</lastmod><changefreq>${p.file.startsWith("guides") || /about|privacy/.test(p.file) ? "monthly" : "hourly"}</changefreq></url>`).join("\n")}\n</urlset>\n`);
 fs.writeFileSync(path.join(OUT, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${BASE}/sitemap.xml\n`);
 if (CFG.appAdsTxt) fs.writeFileSync(path.join(OUT, "app-ads.txt"), CFG.appAdsTxt.trim() + "\n");
