@@ -18,27 +18,36 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const when = new Date(T.ts).toLocaleString("ar-u-nu-latn", { timeZone: "Europe/Istanbul", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false });
 const link = (path, src) => `${T.base}${path}?utm_source=telegram&utm_medium=social&utm_campaign=${src}`;
 
+const CUR = { USD: "الدولار 🇺🇸", TRY: "الليرة التركية 🇹🇷", SYP: "الليرة السورية 🇸🇾", EUR: "اليورو 🇪🇺", SAR: "الريال السعودي 🇸🇦", AED: "الدرهم الإماراتي 🇦🇪", GBP: "الجنيه الإسترليني 🇬🇧", JOD: "الدينار الأردني 🇯🇴", KWD: "الدينار الكويتي 🇰🇼" };
+const LINE = "━━━━━━━━━━━━";
+const ORDER = ["USD-SYP", "TRY-SYP", "USD-TRY", "EUR-SYP", "EUR-USD", "USD-SAR"];
+const dp = (x) => (x >= 1000 ? 0 : x >= 10 ? 2 : x >= 1 ? 3 : 4);
+const num = (x) => nf(x, dp(x));
+
+function pairBlock(k) {
+  const [a, q] = k.split("-"), p = (T.pairs || {})[k], m = (T.mids || {})[k];
+  if (!p && !m) return null;
+  const L = [`<b>${CUR[a] || a} مقابل ${CUR[q] || q}</b>`];
+  if (p) L.push(`🟢 الشراء   <b>${num(p.buy)}</b>`, `🔴 المبيع   <b>${num(p.sell)}</b>`);
+  else L.push(`⚖️ السعر الوسطي   <b>${num(m)}</b>`);
+  if (k === "USD-TRY" && T.usdTryChg != null) L.push(`${chg(T.usdTryChg).trim()} عن أمس`);
+  return L.join("\n");
+}
+
 function ratesMsg() {
-  const L = [];
-  L.push(`📊 <b>أسعار السوق اليوم</b>`, `🕒 ${esc(when)} (توقيت إسطنبول)`, "");
-  const FLAG = { USD: "🇺🇸", EUR: "🇪🇺", TRY: "🇹🇷", SAR: "🇸🇦", AED: "🇦🇪", GBP: "🇬🇧", JOD: "🇯🇴", KWD: "🇰🇼", QAR: "🇶🇦", CHF: "🇨🇭" };
-  // سوريا: شراء ومبيع من سعر السوق (صفحة الإدارة)، وإذا ما في سعر سوق للعملة بنكتب السعر الرسمي
-  L.push(`🇸🇾 <b>بالليرة السورية الجديدة</b> (شراء · مبيع)`);
-  for (const c of T.syp || []) {
-    if (c.rows.length) {
-      const r = c.rows[0]; // سعر عام: أول سعر بالترتيب من صفحة الإدارة، بدون اسم مدينة
-      L.push(`${FLAG[c.code] || "💱"} ${esc(c.name)}: شراء <b>${auto(r.buy)}</b> · مبيع <b>${auto(r.sell)}</b>`);
-    } else if (["USD", "EUR", "TRY"].includes(c.code)) L.push(`${FLAG[c.code] || "💱"} ${esc(c.name)}: <b>${auto(c.official)}</b> (رسمي تقريبي)`);
-  }
-  L.push("", `🇹🇷 <b>بالليرة التركية</b> (السعر الوسطي)`);
-  for (const c of T.tryList || []) L.push(`${FLAG[c.code] || "💱"} ${esc(c.name)}: <b>${auto(c.val)}</b> ₺${chg(c.chg)}`);
-  L.push("");
-  L.push(`🪙 <b>الذهب (سعر الغرام الخام)</b>`);
-  for (const g of T.gold || []) {
-    L.push(`<b>عيار ${g.k}</b>`, `    💵 <b>$${nf(g.usd, 2)}</b>  ·  🇹🇷 <b>${nf(g.try, 0)}</b> ₺  ·  🇸🇾 <b>${nf(g.syp, 0)}</b> ل.س`);
-  }
-  L.push(`الأونصة: <b>$${nf(T.oz, 2)}</b>${chg(T.ozChg)}`, "");
-  L.push(`الليرة السورية بالجديدة (100 قديمة = 1 جديدة).`, `📈 الأسعار لحظة بلحظة: ${T.base.replace(/^https?:\/\//, "")}`);
+  const day = new Date(T.ts).toLocaleDateString("ar-u-nu-latn", { timeZone: "Europe/Istanbul", weekday: "long", day: "numeric", month: "long" });
+  const hm = new Date(T.ts).toLocaleTimeString("ar-u-nu-latn", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hour12: false });
+  const keys = [...ORDER, ...Object.keys(T.pairs || {}).filter((k) => !ORDER.includes(k))];
+  const blocks = keys.map(pairBlock).filter(Boolean);
+  const L = [`💱 <b>أسعار الصرف لحظة بلحظة</b>`, `<b>${esc(T.name)}</b> | ${T.base.replace(/^https?:\/\//, "")}`, `🗓 ${esc(day)}  ·  🕒 ${hm}`, LINE];
+  L.push(blocks.join(`\n${LINE}\n`), LINE);
+  L.push(`🟡 <b>الذهب</b> (سعر الغرام الخام)`);
+  for (const g of T.gold || []) L.push(`<b>عيار ${g.k}</b>   $${nf(g.usd, 2)}  ·  ${nf(g.try, 0)} ₺  ·  ${nf(g.syp, 0)} ل.س`);
+  L.push("", `🪙 <b>الذهب التركي</b> (عيار 22)`);
+  for (const c of T.coins || []) L.push(`${c.n}   <b>${nf(c.try, 0)}</b> ₺  ·  $${nf(c.usd, 0)}`);
+  if (T.silverG) L.push("", `⚪️ <b>الفضة</b>`, `الغرام   $${nf(T.silverG, 2)}  ·  ${nf(T.silverG * T.usdTryRaw, 2)} ₺`, `الأونصة   $${nf(T.silverOz, 2)}`);
+  L.push("", `📈 أونصة الذهب   <b>$${nf(T.oz, 2)}</b>${chg(T.ozChg)}`, LINE);
+  L.push(`ℹ️ الأسعار بالليرة السورية الجديدة (100 قديمة = 1 جديدة).`, `🔔 فعّل الإشعارات وشارك القناة مع أصحابك${CHAT.startsWith("@") ? `: ${CHAT}` : ""}`);
   return L.join("\n");
 }
 

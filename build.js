@@ -48,7 +48,8 @@ async function load() {
   if (spot && spot.spot_usd_oz > 0) now.XAU = 1 / spot.spot_usd_oz;
   if (spot && spot.silver_usd_oz > 0) now.XAG = 1 / spot.silver_usd_oz;
   // سعر السوق لليرة السورية (بيدخله صاحب الموقع من صفحة الإدارة)
-  const market = (await getJson(`${SB}/rest/v1/market_rates?select=*&order=sort.asc`, true)) || [];
+  const marketAll = (await getJson(`${SB}/rest/v1/market_rates?select=*&order=sort.asc`, true)) || [];
+  const market = marketAll.filter((x) => !x.quote || x.quote === "SYP");
   now.M = marketMap(market);
   const mh = (await getJson(`${SB}/rest/v1/market_rates_history?select=rate_id,buy,sell,at&order=at.asc&at=gte.${iso(new Date(Date.now() - 32 * 864e5))}`, true)) || [];
   attachMarketHistory(hist, market, mh);
@@ -56,7 +57,7 @@ async function load() {
   const posts = (await getJson(`${SB}/rest/v1/site_posts?select=*&published=eq.true&order=created_at.desc&limit=100`, true)) || [];
   const news = await fetchNews(CFG.newsFeeds && CFG.newsFeeds.length ? CFG.newsFeeds : DEFAULT_FEEDS).catch(() => []);
   const newsEn = await fetchNews(CFG.newsFeedsEn && CFG.newsFeedsEn.length ? CFG.newsFeedsEn : EN_FEEDS, { rx: RX_EN, maxAgeDays: 5 }).catch(() => []);
-  return { now, hist, market, news, newsEn, posts, ts: Date.now(), src: { er: !!er, fz: !!fz, spot: !!spot } };
+  return { now, hist, market, marketAll, news, newsEn, posts, ts: Date.now(), src: { er: !!er, fz: !!fz, spot: !!spot } };
 }
 const SB = "https://skkvhplchwxjdaoxoacw.supabase.co";
 const SBKEY = "sb_publishable_M94vRMvLxnbjVbSJ5E1Fqw_gvugmIYO";
@@ -89,11 +90,13 @@ function mock() {
     { id: "USD-SYP:idlib", base: "USD", city_ar: "إدلب", buy: 117.5, sell: 118.2, sort: 3, updated_at: "2026-12-01T09:40:00Z" },
     { id: "TRY-SYP:idlib", base: "TRY", city_ar: "إدلب", buy: 2.75, sell: 2.8, sort: 4, updated_at: "2026-12-01T09:40:00Z" },
     { id: "EUR-SYP:damascus", base: "EUR", city_ar: "دمشق", buy: 135.5, sell: 136.6, sort: 5, updated_at: "2026-12-01T09:40:00Z" },
+    { id: "USD-TRY:general", base: "USD", quote: "TRY", city_ar: "عام", buy: 42.30, sell: 42.45, sort: 6, updated_at: "2026-12-01T09:40:00Z" },
+    { id: "EUR-USD:general", base: "EUR", quote: "USD", city_ar: "عام", buy: 1.157, sell: 1.163, sort: 7, updated_at: "2026-12-01T09:40:00Z" },
   ];
   hist.forEach((h, i) => { h.r.M = { USD: 117.35 * (1 - (30 - i) * 0.0009), TRY: 2.775, EUR: 136 }; h.r.XAG = 1 / 52.4; });
   hist[hist.length - 1].r.M = marketMap(market);
   const ts = Date.UTC(2026, 11, 1, 11, 0);
-  return { now: hist[hist.length - 1].r, hist, market, news: mockNews(ts), newsEn: mockNewsEn(ts), posts: mockPosts(ts), ts, src: { er: true, fz: true } };
+  return { now: hist[hist.length - 1].r, hist, market: market.filter((x) => !x.quote || x.quote === "SYP"), marketAll: market, news: mockNews(ts), newsEn: mockNewsEn(ts), posts: mockPosts(ts), ts, src: { er: true, fz: true } };
 }
 
 // ---------------------------------------------------------------- أدوات
@@ -627,26 +630,26 @@ $("#pdel").onclick = async () => {
   $("#pmsg").textContent = r.ok ? "✓ انحذف." : "ما انحذف."; if (r.ok) { $("#pform").hidden = true; loadPosts(); }
 };
 // ---------------- سعر السوق
-const CITIES = [["damascus","دمشق"],["aleppo","حلب"],["idlib","إدلب"],["homs","حمص"],["hama","حماة"],["latakia","اللاذقية"],["tartus","طرطوس"],["daraa","درعا"],["sweida","السويداء"],["deirezzor","دير الزور"],["hasakah","الحسكة"],["qamishli","القامشلي"],["raqqa","الرقة"],["azaz","اعزاز"],["albab","الباب"],["afrin","عفرين"]];
-const BASES = [["USD","دولار"],["EUR","يورو"],["TRY","ليرة تركية"],["SAR","ريال سعودي"],["AED","درهم إماراتي"],["GBP","جنيه إسترليني"],["JOD","دينار أردني"],["KWD","دينار كويتي"]];
+const CITIES = [["general","عام (بدون مدينة)"],["damascus","دمشق"],["aleppo","حلب"],["idlib","إدلب"],["homs","حمص"],["hama","حماة"],["latakia","اللاذقية"],["tartus","طرطوس"],["daraa","درعا"],["sweida","السويداء"],["deirezzor","دير الزور"],["hasakah","الحسكة"],["qamishli","القامشلي"],["raqqa","الرقة"],["azaz","اعزاز"],["albab","الباب"],["afrin","عفرين"]];
+const BASES = [["USD-SYP","دولار ← سوري"],["TRY-SYP","تركي ← سوري"],["EUR-SYP","يورو ← سوري"],["SAR-SYP","ريال سعودي ← سوري"],["AED-SYP","درهم ← سوري"],["GBP-SYP","إسترليني ← سوري"],["JOD-SYP","دينار أردني ← سوري"],["KWD-SYP","دينار كويتي ← سوري"],["USD-TRY","دولار ← تركي"],["EUR-TRY","يورو ← تركي"],["EUR-USD","يورو ← دولار"],["USD-SAR","دولار ← ريال سعودي"]];
 const del = new Set();
 try { $("#k").value = localStorage.getItem("sa3r_admin") || ""; } catch {}
-function row(x = { base: "USD", city: "damascus", buy: "", sell: "" }) {
+function row(x = { pair: "USD-SYP", city: "general", buy: "", sell: "" }) {
   const d = document.createElement("div"); d.className = "row";
-  d.innerHTML = '<select class="b">' + BASES.map(([c, n]) => '<option value="' + c + '"' + (c === x.base ? " selected" : "") + '>' + n + '</option>').join("") + '</select>' +
+  d.innerHTML = '<select class="b">' + BASES.map(([c, n]) => '<option value="' + c + '"' + (c === x.pair ? " selected" : "") + '>' + n + '</option>').join("") + '</select>' +
     '<select class="c">' + CITIES.map(([c, n]) => '<option value="' + c + '"' + (c === x.city ? " selected" : "") + '>' + n + '</option>').join("") + '</select>' +
     '<input class="buy" inputmode="decimal" placeholder="شراء" value="' + (x.buy ?? "") + '"><input class="sell" inputmode="decimal" placeholder="مبيع" value="' + (x.sell ?? "") + '">' +
     '<button type="button" class="del" aria-label="حذف">✕</button><p class="hint" hidden></p>';
   d.dataset.orig = x.id || "";
   d.querySelector(".del").onclick = () => { if (d.dataset.orig) del.add(d.dataset.orig); d.remove(); };
-  d.addEventListener("input", () => { const h = d.querySelector(".hint"); const big = [".buy", ".sell"].some((q) => +d.querySelector(q).value > 2000); h.hidden = !big; h.textContent = big ? "الرقم كبير — رح يتحوّل من الليرة القديمة للجديدة (÷100)" : ""; });
+  d.addEventListener("input", () => { const h = d.querySelector(".hint"); const big = d.querySelector(".b").value.endsWith("-SYP") && [".buy", ".sell"].some((q) => +d.querySelector(q).value > 2000); h.hidden = !big; h.textContent = big ? "الرقم كبير — رح يتحوّل من الليرة القديمة للجديدة (÷100)" : ""; });
   $("#rows").appendChild(d);
 }
 async function load() {
   const r = await fetch(S.u + "/rest/v1/market_rates?select=*&order=sort.asc", { headers: { apikey: S.k }, cache: "no-store" }).then((r) => r.json()).catch(() => []);
   $("#rows").innerHTML = "";
-  if (!r.length) { row(); row({ base: "USD", city: "aleppo" }); row({ base: "TRY", city: "idlib" }); return; }
-  r.forEach((x) => row({ id: x.id, base: x.base, city: x.id.split(":")[1], buy: x.buy, sell: x.sell }));
+  if (!r.length) { ["USD-SYP", "TRY-SYP", "USD-TRY", "EUR-SYP", "EUR-USD", "USD-SAR"].forEach((p) => row({ pair: p, city: "general" })); return; }
+  r.forEach((x) => row({ id: x.id, pair: x.id.split(":")[0], city: x.id.split(":")[1], buy: x.buy, sell: x.sell }));
 }
 $("#add").onclick = () => row();
 $("#save").onclick = async () => {
@@ -655,15 +658,15 @@ $("#save").onclick = async () => {
   const seen = new Set(), rows = [];
   let i = 0;
   for (const d of document.querySelectorAll("#rows .row")) {
-    const base = d.querySelector(".b").value, city = d.querySelector(".c").value;
+    const pair = d.querySelector(".b").value, city = d.querySelector(".c").value, toSyp = pair.endsWith("-SYP");
     let buy = parseFloat(d.querySelector(".buy").value.replace(/,/g, "")), sell = parseFloat(d.querySelector(".sell").value.replace(/,/g, ""));
     if (!(buy > 0) || !(sell > 0)) { m.textContent = "في سطر ناقص سعر الشراء أو المبيع."; return; }
-    if (buy > 2000) buy /= 100; if (sell > 2000) sell /= 100;
-    const id = base + "-SYP:" + city;
+    if (toSyp && buy > 2000) buy /= 100; if (toSyp && sell > 2000) sell /= 100;
+    const id = pair + ":" + city;
     if (seen.has(id)) { m.textContent = "نفس العملة والمدينة مكررة مرتين."; return; }
     seen.add(id); del.delete(id);
     if (d.dataset.orig && d.dataset.orig !== id) del.add(d.dataset.orig);
-    rows.push({ id, buy: +buy.toFixed(4), sell: +sell.toFixed(4), city_ar: CITIES.find((c) => c[0] === city)[1], sort: ++i });
+    rows.push({ id, buy: +buy.toFixed(4), sell: +sell.toFixed(4), city_ar: city === "general" ? "عام" : CITIES.find((c) => c[0] === city)[1], sort: ++i });
   }
   del.forEach((id) => rows.push({ id, delete: true }));
   m.textContent = "عم احفظ…";
@@ -853,6 +856,10 @@ fs.writeFileSync(path.join(OUT, "404.html"), layout({ title: `الصفحة مش 
     cities: mk.map((x) => ({ city: x.city_ar, buy: +x.buy, sell: +x.sell })),
     syp: ["USD", "EUR", "TRY", "SAR", "AED", "GBP", "JOD", "KWD"].map((b) => ({ code: b, name: CUR[b].short, official: crossOfficial(N, b, "SYP"),
       rows: (DATA.market || []).filter((x) => x.base === b).sort((a, c) => a.sort - c.sort).map((x) => ({ city: x.city_ar, buy: +x.buy, sell: +x.sell })) })),
+    pairs: (DATA.marketAll || []).slice().sort((a, b) => a.sort - b.sort).reduce((o, x) => { const k = x.id.split(":")[0]; if (!o[k]) o[k] = { buy: +x.buy, sell: +x.sell }; return o; }, {}),
+    mids: Object.fromEntries(["USD-SYP", "TRY-SYP", "EUR-SYP", "SAR-SYP", "USD-TRY", "EUR-TRY", "EUR-USD", "USD-SAR", "GBP-TRY"].map((k) => [k, cross(N, ...k.split("-"))])),
+    silverG: N.XAG ? (1 / N.XAG) / 31.1035 : null, silverOz: N.XAG ? 1 / N.XAG : null, usdTryRaw: cross(N, "USD", "TRY"),
+    coins: [["ربع", 1.754, 0.916], ["نص", 3.508, 0.916], ["ليرة", 7.016, 0.916]].map(([n, g, p]) => ({ n, try: gram(N, p, "TRY") * g, usd: gram(N, p, "USD") * g })),
     tryList: ["USD", "EUR", "GBP", "SAR", "AED", "KWD", "QAR", "JOD", "CHF"].map((c) => ({ code: c, name: CUR[c].short, val: cross(N, c, "TRY"), chg: ch((r) => cross(r, c, "TRY")) })),
     gold: [[24, 0.999], [22, 0.916], [21, 0.875], [18, 0.75]].map(([k, p]) => ({ k, usd: gram(N, p, "USD"), try: gram(N, p, "TRY"), syp: gram(N, p, "SYP") })), g24: gram(N, 0.999, "TRY"), g21: gram(N, 0.875, "TRY"), g21syp: gram(N, 0.875, "SYP"), g18: gram(N, 0.75, "TRY"), oz: ozUsd(N), ozChg: ch((r) => gram(r, 0.999, "USD")),
     posts: (DATA.posts || []).slice(0, 10).map((p) => ({ title: p.title, slug: p.slug, summary: p.summary || "", image: p.image_url || "", at: p.created_at })),

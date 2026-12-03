@@ -24,7 +24,7 @@ export const EN_NAV = [
   ["/en/news.html", "News", "news"],
 ];
 
-const CITY_EN = { damascus: "Damascus", aleppo: "Aleppo", idlib: "Idlib", homs: "Homs", hama: "Hama", latakia: "Latakia", tartus: "Tartus", daraa: "Daraa", sweida: "Sweida", deirezzor: "Deir ez-Zor", hasakah: "Hasakah", qamishli: "Qamishli", raqqa: "Raqqa", azaz: "Azaz", albab: "Al-Bab", afrin: "Afrin" };
+const CITY_EN = { general: "General", damascus: "Damascus", aleppo: "Aleppo", idlib: "Idlib", homs: "Homs", hama: "Hama", latakia: "Latakia", tartus: "Tartus", daraa: "Daraa", sweida: "Sweida", deirezzor: "Deir ez-Zor", hasakah: "Hasakah", qamishli: "Qamishli", raqqa: "Raqqa", azaz: "Azaz", albab: "Al-Bab", afrin: "Afrin" };
 const SYM = { EUR: "€", GBP: "£", USD: "$", TRY: "₺", CHF: "CHF", SYP: "SYP" };
 const KARAT_EN = { 24: "24K (999)", 22: "22K (916)", 21: "21K (875)", 18: "18K (750)", 14: "14K (585)" };
 const CHECKED = "December 2026";

@@ -60,7 +60,7 @@ export const mid = (row) => (Number(row.buy) + Number(row.sell)) / 2;
 /** من صفوف market_rates لـ {USD: …, TRY: …} حسب أول مدينة (الترتيب). */
 export function marketMap(rows) {
   const M = {};
-  [...(rows || [])].sort((a, b) => (a.sort || 0) - (b.sort || 0)).forEach((x) => { if (!M[x.base]) M[x.base] = mid(x); });
+  [...(rows || [])].filter((x) => !x.quote || x.quote === "SYP").sort((a, b) => (a.sort || 0) - (b.sort || 0)).forEach((x) => { if (!M[x.base]) M[x.base] = mid(x); });
   return M;
 }
 /** سعر غرام الذهب بعملة معيّنة. */
