@@ -129,7 +129,7 @@ ${hreflang(url)}
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${full}"><meta property="og:image" content="${esc(image || BASE + "/og.png")}"><meta property="og:locale" content="ar_AR"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0E4A35" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0B1511" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css?v=${BUILD_V}">
@@ -183,7 +183,7 @@ ${hreflang(url)}
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${full}"><meta property="og:image" content="${esc(image || BASE + "/og.png")}"><meta property="og:locale" content="en_GB"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0E4A35" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0B1511" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css?v=${BUILD_V}">
@@ -352,7 +352,7 @@ function buildPages() {
     ]);
     page("index.html", {
       title: `${CFG.name} — سعر الدولار والذهب في تركيا وسوريا`, desc: "سعر الدولار واليورو مقابل الليرة التركية والسورية اليوم، وسعر غرام الذهب عيار 24 و22 و21 و18 وربع الليرة، مع محوّل عملات. تحديث تلقائي.",
-      active: "home", schema: [F.schema, { "@context": "https://schema.org", "@type": "WebSite", name: CFG.name, url: BASE + "/", inLanguage: "ar" }],
+      active: "home", schema: [F.schema, { "@context": "https://schema.org", "@type": "WebSite", name: CFG.name, alternateName: [CFG.nameEn, "sooqrates"], url: BASE + "/", inLanguage: "ar" }, { "@context": "https://schema.org", "@type": "Organization", name: CFG.name, url: BASE + "/", logo: BASE + "/icon-512.png" }],
       body: `${note({ label: "الدولار بالليرة التركية", sub: "كم ليرة تركية بتساوي 1 دولار أمريكي", f: "x USD TRY", val: fn(N), series: histOf(fn), chg: changeOf(fn), unit: "₺" })}
 ${quick()}
 ${ad("top")}
@@ -734,6 +734,8 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 for (const p of pages) { const f = path.join(OUT, p.file); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, layout(p)); }
 for (const f of ["core.js", "live.js", "style.css", "favicon.svg", "og.png"]) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
+for (const f of ["favicon.ico", "icon-192.png", "icon-512.png", "apple-touch-icon.png"]) if (fs.existsSync(path.join(ROOT, f))) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
+fs.writeFileSync(path.join(OUT, "site.webmanifest"), JSON.stringify({ name: CFG.name, short_name: CFG.name, lang: "ar", dir: "rtl", start_url: "/", display: "standalone", background_color: "#0E4A35", theme_color: "#0E4A35", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png" }] }));
 // ملفات التحقق من محركات البحث (google….html / BingSiteAuth.xml) إذا انرفعت للمستودع
 for (const f of fs.readdirSync(ROOT)) if (/^google[0-9a-f]+\.html$/i.test(f) || f === "BingSiteAuth.xml") fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
 fs.writeFileSync(path.join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.filter((p) => !p.noindex).map((p) => `<url><loc>${BASE}${p.url}</loc><lastmod>${iso(new Date(DATA.ts))}</lastmod><changefreq>${p.file.startsWith("guides") || /about|privacy/.test(p.file) ? "monthly" : "hourly"}</changefreq></url>`).join("\n")}\n</urlset>\n`);
