@@ -101,7 +101,9 @@ const when = (ts) => new Date(ts).toLocaleString("ar-u-nu-latn", { timeZone: "Eu
 const dayAr = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("ar-u-nu-latn", { day: "numeric", month: "short" });
 const curName = (c) => (c === "SYP" ? "الليرة السورية الجديدة" : CUR[c].ar);
 const pick = (r) => ({ ...Object.fromEntries([...Object.keys(CUR), "XAU", "XAG"].filter((k) => r[k] != null).map((k) => [k, +Number(r[k]).toPrecision(8)])), ...(r.M ? { M: r.M } : {}) });
-const ad = (slot) => (CFG.ads && CFG.ads[slot] ? `<div class="ad ad-${slot}" aria-label="إعلان">${CFG.ads[slot]}</div>` : "");
+const AT = CFG.adsterra && CFG.adsterra.units && Object.keys(CFG.adsterra.units).length ? CFG.adsterra : null;
+const ad = (slot) => CFG.ads && CFG.ads[slot] ? `<div class="ad ad-${slot}" aria-label="إعلان">${CFG.ads[slot]}</div>`
+  : AT && AT.slots && AT.slots[slot] ? `<div class="ad ad-${slot}" data-ad="${slot}"></div>` : "";
 const v = (f, val, d) => `<span data-f="${f}"${d != null ? ` data-d="${d}"` : ""}>${fmt(val, d)}</span>`;
 
 const PAIRS = [
@@ -158,7 +160,7 @@ ${body}
   <p class="disc">الأسعار تقريبية للاطلاع فقط وقد تختلف عن أسعار البنوك ومحلات الصرافة والصاغة. مصادر البيانات: <a href="https://www.exchangerate-api.com" rel="noopener">Rates By Exchange Rate API</a> و<a href="https://github.com/fawazahmed0/exchange-api" rel="noopener">Exchange API</a>.</p>
   <p class="muted small">© ${new Date().getFullYear()} ${esc(CFG.name)}</p>
 </div></footer>
-<script>window.__R=${JSON.stringify({ r: pick(DATA.now), ts: DATA.ts })};window.__SB=${JSON.stringify({ u: SB, k: SBKEY })};window.__P=${JSON.stringify(pick(DATA.hist.length > 1 ? DATA.hist[DATA.hist.length - 2].r : {}))};</script>
+<script>window.__R=${JSON.stringify({ r: pick(DATA.now), ts: DATA.ts })};window.__SB=${JSON.stringify({ u: SB, k: SBKEY })};window.__P=${JSON.stringify(pick(DATA.hist.length > 1 ? DATA.hist[DATA.hist.length - 2].r : {}))};${AT ? `window.__ADS=${JSON.stringify(AT).replace(/</g, "\\u003c")};` : ""}</script>
 <script type="module" src="/live.js?v=${BUILD_V}"></script>
 </body></html>`;
 }
@@ -212,7 +214,7 @@ ${body}
   <p class="disc">Rates are approximate, for information only, and may differ from banks, exchange offices and jewellers. Data: <a href="https://www.exchangerate-api.com" rel="noopener">Rates By Exchange Rate API</a> and <a href="https://github.com/fawazahmed0/exchange-api" rel="noopener">Exchange API</a>.</p>
   <p class="muted small">© ${new Date().getFullYear()} ${esc(CFG.nameEn)}</p>
 </div></footer>
-<script>window.__R=${JSON.stringify({ r: pick(DATA.now), ts: DATA.ts })};window.__SB=${JSON.stringify({ u: SB, k: SBKEY })};window.__P=${JSON.stringify(pick(DATA.hist.length > 1 ? DATA.hist[DATA.hist.length - 2].r : {}))};</script>
+<script>window.__R=${JSON.stringify({ r: pick(DATA.now), ts: DATA.ts })};window.__SB=${JSON.stringify({ u: SB, k: SBKEY })};window.__P=${JSON.stringify(pick(DATA.hist.length > 1 ? DATA.hist[DATA.hist.length - 2].r : {}))};${AT ? `window.__ADS=${JSON.stringify(AT).replace(/</g, "\\u003c")};` : ""}</script>
 <script type="module" src="/live.js?v=${BUILD_V}"></script>
 </body></html>`;
 }
