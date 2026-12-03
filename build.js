@@ -543,8 +543,13 @@ ${ad("bottom")}`,
 <div class="ntabs adm-tabs" role="tablist"><button type="button" role="tab" data-pane="rates" aria-pressed="true">💱 سعر السوق</button><button type="button" role="tab" data-pane="posts" aria-pressed="false">📰 الأخبار والمقالات</button></div>
 <div id="pane-rates">
 <p class="muted">اكتب سعر الشراء والمبيع بالليرة <b>الجديدة</b>. إذا كتبت بالقديمة (رقم أكبر من 2000) بنحوّله لحاله. أول مدينة لكل عملة هي اللي بتنحسب فيها باقي الأسعار بالموقع.</p>
+<details class="paste" id="pastebox" open><summary>📋 الصق رسالة الأسعار</summary>
+<p class="muted small">انسخ رسالة الأسعار متل ما هي (من واتساب أو تلغرام) والصقها هون. الصفحة بتطلّع الشراء والمبيع لكل عملة وبتعبّي الخانات، وإنت بتراجع وبتضغط حفظ.</p>
+<textarea id="paste" rows="7" placeholder="الدولار 🇺🇸 مقابل الليرة السورية 🇸🇾&#10;الشراء 152.00&#10;المبيع 153.00&#10;…"></textarea>
+<div class="bar"><button type="button" id="parse" class="pri">اقرأ الرسالة</button><button type="button" id="pclear">مسح</button></div>
+<p class="msg" id="pmsg2" role="status"></p></details>
 <div class="rows" id="rows"></div>
-<div class="bar"><button type="button" id="add">+ أضف مدينة</button><button type="button" id="save" class="pri">حفظ ونشر</button></div>
+<div class="bar"><button type="button" id="add">+ أضف سعر</button><button type="button" id="save" class="pri">حفظ ونشر</button></div>
 <p class="msg" id="msg" role="status"></p>
 </div>
 <div id="pane-posts" hidden>
@@ -658,6 +663,7 @@ async function load() {
   r.forEach((x) => row({ id: x.id, pair: x.id.split(":")[0], city: x.id.split(":")[1], buy: x.buy, sell: x.sell }));
 }
 $("#add").onclick = () => row();
+
 $("#save").onclick = async () => {
   const key = $("#k").value.trim(); const m = $("#msg");
   if (key.length < 20) { m.textContent = "اكتب مفتاح الإدارة أول."; return; }
@@ -680,8 +686,10 @@ $("#save").onclick = async () => {
   if (r.ok) { try { $("#rem").checked ? localStorage.setItem("sa3r_admin", key) : localStorage.removeItem("sa3r_admin"); } catch {} del.clear(); m.textContent = "✓ انحفظ. الأسعار ظهرت بالموقع هلق."; load(); }
   else m.textContent = r.status === 403 || r.status === 401 ? "المفتاح غلط." : "ما انحفظ — تأكد من الأرقام وجرب مرة تانية.";
 };
+window.__adm = { row, BASES };
 load();
-</script>`,
+</script>
+<script type="module" src="/admin-paste.js?v=${BUILD_V}"></script>`,
   });
   page("about.html", {
     title: `من نحن — ${CFG.name}`, desc: `${CFG.name}: موقع عربي لأسعار الدولار والذهب في تركيا وسوريا. كيف منجمع الأسعار، وكيف منحدّثها، وكيف تتواصل معنا.`,
@@ -839,7 +847,7 @@ enPages({ page, DATA, v, esc, BASE, CFG, guilloche, histOf, changeOf, crumbs, ad
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 for (const p of pages) { const f = path.join(OUT, p.file); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, layout(p)); }
-for (const f of ["core.js", "live.js", "style.css", "favicon.svg", "og.png"]) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
+for (const f of ["admin-paste.js", "core.js", "live.js", "style.css", "favicon.svg", "og.png"]) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
 for (const f of ["favicon.ico", "icon-192.png", "icon-512.png", "apple-touch-icon.png"]) if (fs.existsSync(path.join(ROOT, f))) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
 fs.writeFileSync(path.join(OUT, "site.webmanifest"), JSON.stringify({ name: CFG.name, short_name: CFG.name, lang: "ar", dir: "rtl", start_url: "/", display: "standalone", background_color: "#0E4A35", theme_color: "#0E4A35", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png" }] }));
 // ملفات التحقق من محركات البحث (google….html / BingSiteAuth.xml) إذا انرفعت للمستودع
@@ -862,7 +870,7 @@ fs.writeFileSync(path.join(OUT, "404.html"), layout({ title: `الصفحة مش 
     cities: mk.map((x) => ({ city: x.city_ar, buy: +x.buy, sell: +x.sell })),
     syp: ["USD", "EUR", "TRY", "SAR", "AED", "GBP", "JOD", "KWD"].map((b) => ({ code: b, name: CUR[b].short, official: crossOfficial(N, b, "SYP"),
       rows: (DATA.market || []).filter((x) => x.base === b).sort((a, c) => a.sort - c.sort).map((x) => ({ city: x.city_ar, buy: +x.buy, sell: +x.sell })) })),
-    pairs: (DATA.marketAll || []).slice().sort((a, b) => a.sort - b.sort).reduce((o, x) => { const k = x.id.split(":")[0]; if (!o[k]) o[k] = { buy: +x.buy, sell: +x.sell }; return o; }, {}),
+    pairs: (DATA.marketAll || []).slice().sort((a, b) => (b.id.endsWith(":general") - a.id.endsWith(":general")) || a.sort - b.sort).reduce((o, x) => { const k = x.id.split(":")[0]; if (!o[k]) o[k] = { buy: +x.buy, sell: +x.sell }; return o; }, {}),
     mids: Object.fromEntries(["USD-SYP", "TRY-SYP", "EUR-SYP", "SAR-SYP", "USD-TRY", "EUR-TRY", "EUR-USD", "USD-SAR", "GBP-TRY"].map((k) => [k, cross(N, ...k.split("-"))])),
     silverG: N.XAG ? (1 / N.XAG) / 31.1035 : null, silverOz: N.XAG ? 1 / N.XAG : null, usdTryRaw: cross(N, "USD", "TRY"),
     coins: [["ربع", 1.754, 0.916], ["نص", 3.508, 0.916], ["ليرة", 7.016, 0.916]].map(([n, g, p]) => ({ n, try: gram(N, p, "TRY") * g, usd: gram(N, p, "USD") * g })),
