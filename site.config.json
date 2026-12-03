@@ -63,8 +63,18 @@
   },
   "telegram": "",
   "telegramHours": [
+    0,
+    3,
+    6,
     9,
-    14,
-    20
+    12,
+    15,
+    18,
+    21
+  ],
+  "telegramSilentHours": [
+    0,
+    3,
+    6
   ]
 }

@@ -849,7 +849,7 @@ fs.writeFileSync(path.join(OUT, "404.html"), layout({ title: `الصفحة مش 
   const N = DATA.now, ch = (fn) => changeOf(fn);
   const mk = (DATA.market || []).filter((x) => x.base === "USD").sort((a, b) => a.sort - b.sort);
   fs.writeFileSync(path.join(ROOT, ".tg.json"), JSON.stringify({
-    ts: DATA.ts, base: BASE, name: CFG.name, hours: CFG.telegramHours || [9, 14, 20],
+    ts: DATA.ts, base: BASE, name: CFG.name, hours: CFG.telegramHours || [9, 14, 20], silent: CFG.telegramSilentHours || [],
     usdTry: cross(N, "USD", "TRY"), usdTryChg: ch((r) => cross(r, "USD", "TRY")),
     eurTry: cross(N, "EUR", "TRY"), eurTryChg: ch((r) => cross(r, "EUR", "TRY")),
     usdSyp: cross(N, "USD", "SYP"), sypMarket: !!(N.M && N.M.USD), trySyp: cross(N, "TRY", "SYP"),

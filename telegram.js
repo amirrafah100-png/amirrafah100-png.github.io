@@ -61,10 +61,21 @@ async function tg(method, body) {
 const btn = (text, url) => ({ reply_markup: { inline_keyboard: [[{ text, url }]] } });
 
 let sent = 0;
-// 1) الأسعار بالأوقات المحددة (أو يدوي)
-if (FORCE || T.hours.includes(hourIst)) {
-  await tg("sendMessage", { text: ratesMsg(), parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...btn("📈 الأسعار مباشرة على الموقع", link("/", "rates")) });
+// 1) الأسعار: آخر موعد نشر فات (إسطنبول UTC+3 طول السنة). منتذكر آخر نشرة بملف حالة (بيحفظه GitHub بين التشغيلات)،
+//    فإذا تأخر التشغيل المجدول ما منخسر النشرة، وما منكررها.
+const STATE = new URL("./.tg-state.json", import.meta.url);
+let state = {}; try { state = JSON.parse(fs.readFileSync(STATE)); } catch {}
+const ist = new Date(now + 3 * 3600e3);
+const slots = [];
+for (const back of [0, 1]) for (const h of T.hours) slots.push(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate() - back, h - 3));
+const slot = Math.max(...slots.filter((t) => t <= now));
+const slotId = new Date(slot).toISOString();
+const due = state.last !== slotId && now - slot < 150 * 60e3; // قبل الموعد الجاي (كل 3 ساعات)
+if (FORCE || due) {
+  const quiet = (T.silent || []).includes(new Date(slot + 3 * 3600e3).getUTCHours()); // نشرات الليل بدون صوت
+  await tg("sendMessage", { text: ratesMsg(), parse_mode: "HTML", disable_notification: quiet, link_preview_options: { is_disabled: true }, ...btn("📈 الأسعار مباشرة على الموقع", link("/", "rates")) });
   sent++;
+  if (due && TOKEN && CHAT) { state.last = slotId; fs.writeFileSync(STATE, JSON.stringify(state)); }
 }
 // 2) أخبارك الجديدة (آخر ساعة)
 for (const p of T.posts.filter((p) => now - Date.parse(p.at) < 60 * 60e3 && now - Date.parse(p.at) >= 0).reverse()) {
@@ -74,4 +85,4 @@ for (const p of T.posts.filter((p) => now - Date.parse(p.at) < 60 * 60e3 && now 
   else await tg("sendMessage", { text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...b });
   sent++;
 }
-console.log(sent ? `تلغرام: ${sent} رسالة` : `تلغرام: ما في شي ينشر هالساعة (${hourIst}:00)`);
+console.log(sent ? `تلغرام: ${sent} رسالة` : `تلغرام: ما في شي ينشر هلق (${hourIst}:00 · آخر نشرة ${state.last || "—"})`);
