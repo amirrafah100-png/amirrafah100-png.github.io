@@ -162,6 +162,7 @@ ${CFG.headHtml || ""}
 </div></header>
 <main id="main" class="wrap">
 ${body}
+${TG && url !== "/" && !noindex ? tgCta() : ""}
 </main>
 <footer class="foot"><div class="wrap">
   <div class="foot-grid">
@@ -179,6 +180,9 @@ ${body}
 </body></html>`;
 }
 
+function tgCta() {
+  return `<a class="tgcta" href="${esc(TG)}" rel="noopener"><span class="tg-i" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M21.9 4.3 18.7 19.5c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13.2 1.4 11.7c-1-.3-1-1 .2-1.5L20.6 2.9c.9-.3 1.6.2 1.3 1.4z"/></svg></span><span><b>الأسعار بتوصلك عالتلغرام</b><small>كل 3 ساعات: شراء ومبيع الدولار والذهب بالتركي والسوري</small></span><span class="tg-go">اشترك</span></a>`;
+}
 function hreflang(url) {
   const ar = EN_ALT[url] ? url : AR_ALT[url], en = EN_ALT[url] || (AR_ALT[url] ? url : null);
   if (!ar || !en) return "";
@@ -223,7 +227,7 @@ ${body}
       <p class="muted">Live lira, Syrian pound and gold prices for Turkey and Syria.</p></div>
     <div><b>Exchange rates</b><a href="/en/euro-to-turkish-lira.html">Euro to lira</a><a href="/en/pound-to-turkish-lira.html">Pound to lira</a><a href="/en/dollar-to-turkish-lira.html">Dollar to lira</a><a href="/en/syrian-pound-black-market-rate.html">Syrian pound rate</a></div>
     <div><b>Visiting Turkey</b><a href="/en/istanbul-prices.html">Istanbul prices</a><a href="/en/grand-bazaar-gold-price.html">Buying gold</a><a href="/en/tipping-cash-or-card-turkey.html">Tipping, cash or card</a><a href="/en/cost-of-living-turkey.html">Cost of living</a><a href="/en/property-price-converter.html">Property converter</a></div>
-    <div><b>Site</b><a href="/en/news.html">News</a><a href="/en/about.html">About</a><a href="/en/about.html#contact">Contact</a><a href="/en/old-vs-new-syrian-pound.html">Old vs new Syrian pound</a><a href="/" lang="ar">العربية</a></div>
+    <div><b>Site</b>${TG ? `<a href="${esc(TG)}" rel="noopener">Telegram channel</a>` : ""}<a href="/en/news.html">News</a><a href="/en/about.html">About</a><a href="/en/about.html#contact">Contact</a><a href="/en/old-vs-new-syrian-pound.html">Old vs new Syrian pound</a><a href="/" lang="ar">العربية</a></div>
   </div>
   <p class="disc">Rates are approximate, for information only, and may differ from banks, exchange offices and jewellers. Data: <a href="https://www.exchangerate-api.com" rel="noopener">Rates By Exchange Rate API</a> and <a href="https://github.com/fawazahmed0/exchange-api" rel="noopener">Exchange API</a>.</p>
   <p class="muted small">© ${new Date().getFullYear()} ${esc(CFG.nameEn)}</p>
@@ -433,7 +437,7 @@ function homeBody() {
   <div class="fxlist" role="tabpanel" id="fp-syp" aria-labelledby="ft-syp" hidden>${["USD", "EUR", "TRY", "SAR", "AED", "JOD", "EGP", "IQD"].map((c) => fxRow(c, "SYP")).join("")}</div>
 </section>`;
 
-  const tg = TG ? `<a class="tgcta" href="${esc(TG)}" rel="noopener"><span class="tg-i" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M21.9 4.3 18.7 19.5c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13.2 1.4 11.7c-1-.3-1-1 .2-1.5L20.6 2.9c.9-.3 1.6.2 1.3 1.4z"/></svg></span><span><b>الأسعار بتوصلك عالتلغرام</b><small>3 مرات باليوم، الدولار والذهب بالتركي والسوري</small></span><span class="tg-go">اشترك</span></a>` : "";
+  const tg = TG ? tgCta() : "";
   return `${hero}
 ${tg}
 ${ad("top")}
