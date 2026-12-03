@@ -307,3 +307,4 @@ section>.board{margin-top:4px}
 .calc-t{margin-top:8px}
 @media (max-width:420px){.calc-f{grid-template-columns:1fr}}
 .calc-t td{white-space:nowrap}.calc-t th{font-size:14px}
+[dir=ltr] .nchip{direction:ltr}

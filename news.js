@@ -11,6 +11,23 @@ export const DEFAULT_FEEDS = [
   { name: "الأناضول", url: "https://www.aa.com.tr/ar/rss/default?cat=economy" },
 ];
 
+/** مصادر إنكليزية للقسم الإنكليزي (/en/news.html). */
+export const EN_FEEDS = [
+  { name: "Daily Sabah", url: "https://www.dailysabah.com/rss/business" },
+  { name: "Hürriyet Daily News", url: "https://www.hurriyetdailynews.com/rss/economy" },
+  { name: "Anadolu Agency", url: "https://www.aa.com.tr/en/rss/default?cat=economy" },
+  { name: "Enab Baladi", url: "https://english.enabbaladi.net/feed/" },
+  { name: "Investing.com", url: "https://www.investing.com/rss/news_11.rss" },
+  { name: "Investing.com", url: "https://www.investing.com/rss/news_1.rss" },
+];
+export const RX_EN = {
+  gold: /\bgold\b|bullion|precious metal|\bsilver\b|ounce/i,
+  fx: /\blira\b|syrian pound|exchange rate|currenc|forex|central bank|interest rate|rate cut|rate hike|\bfed\b|federal reserve|\becb\b|inflation|dollar index/i,
+  econ: /econom|inflation|prices|\boil\b|fuel|stock|borsa|wage|salar|tax|export|import|budget|touris|property|housing|\brents?\b|reconstruction|sanction|investment/i,
+  syria: /syria|damascus|aleppo|idlib|homs|latakia|deir ez/i,
+  turkey: /turkey|türkiye|turkiye|turkish|ankara|istanbul|izmir|antalya|erdogan|erdoğan/i,
+};
+
 /** التصنيفات: الخبر لازم يكون اقتصادي (ذهب/عملات/اقتصاد) حتى ينعرض. سوريا وتركيا وسوم إضافية. */
 const RX = {
   gold: /ذهب|الذهب|المعدن الأصفر|الفضة|أونصة|الأونصة|المعادن النفيسة/,
@@ -46,8 +63,8 @@ export function parseFeed(xml) {
   }).filter((x) => x.title && /^https?:\/\//.test(x.link));
 }
 
-export function classify(text) {
-  const t = {}; for (const [k, rx] of Object.entries(RX)) t[k] = rx.test(text);
+export function classify(text, rxs = RX) {
+  const t = {}; for (const [k, rx] of Object.entries(rxs)) t[k] = rx.test(text);
   if (!(t.gold || t.fx || t.econ)) return null;
   if (!t.gold && !t.fx && !(t.syria || t.turkey)) return null; // اقتصاد عام بعيد عن جمهورنا
   const cat = t.gold ? "gold" : t.fx ? "fx" : "econ";
@@ -62,7 +79,7 @@ export function tickerOf(c) {
   return null;
 }
 
-export async function fetchNews(feeds, { max = 60, maxAgeDays = 4 } = {}) {
+export async function fetchNews(feeds, { max = 60, maxAgeDays = 4, rx = RX } = {}) {
   const now = Date.now();
   const all = [];
   await Promise.all(feeds.map(async (f) => {
@@ -74,11 +91,11 @@ export async function fetchNews(feeds, { max = 60, maxAgeDays = 4 } = {}) {
       const items = parseFeed(await r.text());
       let kept = 0;
       for (const it of items) {
-        const c = classify(it.title + " " + it.desc); if (!c) continue;
+        const c = classify(it.title + " " + it.desc, rx); if (!c) continue;
         if (it.date && now - Date.parse(it.date) > maxAgeDays * 864e5) continue;
         all.push({ ...it, source: f.name, ...c }); kept++;
       }
-      console.log(`✓ ${f.name}: ${kept}/${items.length}`);
+      console.log(`✓ ${f.name}${rx === RX ? "" : " (en)"}: ${kept}/${items.length}`);
     } catch (e) { console.warn(`× ${f.name}: ${e.message}`); }
   }));
   // إزالة المكرر (نفس العنوان تقريباً)
@@ -100,5 +117,16 @@ export function mockNews(ts) {
     { title: "أسعار النفط ترتفع بعد قرار أوبك+ تمديد خفض الإنتاج", link: "https://example.com/4", date: h(230), desc: "ارتفعت أسعار النفط الخام…", source: "سكاي نيوز عربية", cat: "econ", syria: false, turkey: false },
     { title: "الطلب على الذهب في تركيا يرتفع مع اقتراب موسم الأعراس", link: "https://example.com/5", date: h(380), desc: "زاد إقبال الأتراك على شراء القطع الذهبية…", source: "تلفزيون سوريا", cat: "gold", syria: false, turkey: true },
     { title: "الحكومة السورية تعلن زيادة على الرواتب وتعديل أسعار المحروقات", link: "https://example.com/6", date: h(600), desc: "أعلنت الحكومة السورية…", source: "الجزيرة نت", cat: "econ", syria: true, turkey: false },
+  ];
+}
+
+export function mockNewsEn(ts) {
+  const h = (n) => new Date(ts - n * 60e3).toISOString();
+  return [
+    { title: "Gold slips from record high as dollar firms ahead of US inflation data", link: "https://example.com/e1", date: h(20), desc: "Spot gold eased after touching a fresh record…", source: "Investing.com", cat: "gold", syria: false, turkey: false },
+    { title: "Turkish central bank holds rates, signals tight policy will continue", link: "https://example.com/e2", date: h(95), desc: "The Central Bank of the Republic of Türkiye kept its policy rate unchanged…", source: "Daily Sabah", cat: "fx", syria: false, turkey: true },
+    { title: "Syrian pound steadies in Damascus as new banknotes circulate", link: "https://example.com/e3", date: h(180), desc: "Exchange shops reported a stable rate…", source: "Enab Baladi", cat: "fx", syria: true, turkey: false },
+    { title: "Türkiye's tourism revenue rises as European arrivals grow", link: "https://example.com/e4", date: h(300), desc: "Foreign visitor spending increased…", source: "Anadolu Agency", cat: "econ", syria: false, turkey: true },
+    { title: "Istanbul rents keep climbing despite slowing inflation", link: "https://example.com/e5", date: h(520), desc: "Average rents in Istanbul rose…", source: "Hürriyet Daily News", cat: "econ", syria: false, turkey: true },
   ];
 }

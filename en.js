@@ -12,6 +12,7 @@ export const EN_ALT = {
   "/gold-turkey.html": "/en/grand-bazaar-gold-price.html",
   "/guides/new-syrian-pound.html": "/en/old-vs-new-syrian-pound.html",
   "/about.html": "/en/about.html",
+  "/news.html": "/en/news.html",
 };
 
 export const EN_NAV = [
@@ -20,6 +21,7 @@ export const EN_NAV = [
   ["/en/grand-bazaar-gold-price.html", "Gold", "gold"],
   ["/en/istanbul-prices.html", "Istanbul prices", "prices"],
   ["/en/syrian-pound-black-market-rate.html", "Syrian pound", "syp"],
+  ["/en/news.html", "News", "news"],
 ];
 
 const CITY_EN = { damascus: "Damascus", aleppo: "Aleppo", idlib: "Idlib", homs: "Homs", hama: "Hama", latakia: "Latakia", tartus: "Tartus", daraa: "Daraa", sweida: "Sweida", deirezzor: "Deir ez-Zor", hasakah: "Hasakah", qamishli: "Qamishli", raqqa: "Raqqa", azaz: "Azaz", albab: "Al-Bab", afrin: "Afrin" };
@@ -28,7 +30,7 @@ const KARAT_EN = { 24: "24K (999)", 22: "22K (916)", 21: "21K (875)", 18: "18K (
 const CHECKED = "December 2026";
 
 export function enPages(H) {
-  const { page, DATA, v, esc, BASE, CFG, guilloche, histOf, changeOf, crumbs, ad } = H;
+  const { page, DATA, v, esc, BASE, CFG, guilloche, histOf, changeOf, crumbs, ad, tickerOf } = H;
   const N = DATA.now;
   const whenEn = (ts) => new Date(ts).toLocaleString("en-GB", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
   const dayEn = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -122,6 +124,43 @@ ${coins ? `<table class="board gold-t"><caption>Turkish gold coins (raw gold val
 <li>Bring clean, undamaged notes. Torn or marked notes are often refused.</li>
 </ul></section>`;
 
+  // ------------------------------------------------ الأخبار
+  const CAT = { gold: "Gold", fx: "Currencies", econ: "Economy" };
+  const ago = (iso) => { const m = Math.max(0, Math.round((DATA.ts - Date.parse(iso)) / 60000)); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+  const chipCls = (ch) => (ch > 0 ? "up" : ch < 0 ? "down" : "");
+  function chip(n) {
+    const t = tickerOf(n);
+    if (t === "gold") { const ch = changeOf((r) => gram(r, 0.999, "USD")); return `<a class="nchip" href="/en/grand-bazaar-gold-price.html">Gold oz <b>$${v("oz", ozUsd(N), 2)}</b> <span class="${chipCls(ch)}" data-chg="g 0.999 USD">${fmtPct(ch)}</span></a>`; }
+    if (t === "syp") { const ch = changeOf((r) => cross(r, "USD", "SYP")); return `<a class="nchip" href="/en/syrian-pound-black-market-rate.html">USD/SYP <b>${v("x USD SYP", cross(N, "USD", "SYP"))}</b> <span class="${chipCls(ch)}" data-chg="x USD SYP">${fmtPct(ch)}</span></a>`; }
+    if (t === "try") { const ch = changeOf((r) => cross(r, "EUR", "TRY")); return `<a class="nchip" href="/en/euro-to-turkish-lira.html">EUR/TRY <b>${v("x EUR TRY", cross(N, "EUR", "TRY"))}</b> <span class="${chipCls(ch)}" data-chg="x EUR TRY">${fmtPct(ch)}</span></a>`; }
+    return "";
+  }
+  function item(n, big = false) {
+    const tags = [CAT[n.cat], n.syria ? "Syria" : "", n.turkey ? "Turkey" : ""].filter(Boolean);
+    const keys = [n.cat, n.syria ? "syria" : "", n.turkey ? "turkey" : ""].filter(Boolean).join(" ");
+    return `<article class="nitem${big ? " big" : ""} c-${n.cat}" data-cat="${keys}">
+  <div class="nmeta"><span class="ntag">${tags.map(esc).join(" · ")}</span>${chip(n)}</div>
+  <h3><a href="${esc(n.link)}" target="_blank" rel="noopener nofollow ugc" lang="en">${esc(n.title)}</a></h3>
+  ${big && n.desc ? `<p class="ndesc">${esc(n.desc)}</p>` : ""}
+  <p class="nsrc"><span>${esc(n.source)}</span>${n.date ? ` <time datetime="${esc(n.date)}" data-ago>${ago(n.date)}</time>` : ""}</p>
+</article>`;
+  }
+  const NEWS = DATA.newsEn || [];
+  const newsStrip = () => NEWS.length ? `<section class="nstrip" aria-labelledby="ns-h"><div class="sec-hd"><h2 id="ns-h">Latest news</h2><a href="/en/news.html">All news</a></div><div class="ngrid">${NEWS.slice(0, 4).map((n) => item(n)).join("")}</div></section>` : "";
+  {
+    const tabs = [["all", "All"], ["gold", "Gold"], ["fx", "Currencies"], ["turkey", "Turkey"], ["syria", "Syria"], ["econ", "Economy"]];
+    page("en/news.html", {
+      lang: "en", title: `Turkey & Syria economy news: lira, gold, Syrian pound | ${CFG.nameEn}`, desc: "Latest news on the Turkish lira, the Syrian pound, gold prices and the economy of Turkey and Syria, with today's rate next to every headline.",
+      active: "news", schema: [crumbs([["Home", "/en/"], ["News", "/en/news.html"]])],
+      body: `<header class="ph"><h1>Economy news</h1><p class="muted">Headlines on gold, the lira, the Syrian pound and the economies of Turkey and Syria, straight from the source. Updated every two hours.</p></header>
+<div class="ntabs" role="toolbar" aria-label="Filter news">${tabs.map(([k, t], i) => `<button type="button" data-tab="${k}" aria-pressed="${i === 0}">${t}</button>`).join("")}</div>
+${ad("top")}
+${NEWS.length ? `<div class="nlist">${NEWS.map((n, i) => item(n, i < 2)).join("")}</div>` : `<p class="muted">No headlines right now. Check back soon.</p>`}<p class="nempty muted" hidden>No news in this section right now.</p>
+<p class="muted small">Headlines and short excerpts belong to their publishers; each link opens the original article on its site. ${esc(CFG.nameEn)} is not responsible for external content.</p>
+${ad("bottom")}`,
+    });
+  }
+
   // ------------------------------------------------ الرئيسية
   {
     const fn = (r) => cross(r, "EUR", "TRY");
@@ -148,6 +187,7 @@ ${ad("top")}
   <aside><section class="gold" aria-labelledby="gold-h"><div class="gold-hd"><h2 id="gold-h">Gold in Turkey</h2><p class="live" data-live><span class="dot" aria-hidden="true"></span>Live · ounce <b>$${v("oz", ozUsd(N), 2)}</b></p></div>${goldTable("EUR", false)}<p class="muted small"><a href="/en/grand-bazaar-gold-price.html">Buying gold in the Grand Bazaar: check if a price is fair</a></p></section></aside>
 </div>
 ${ad("inline")}
+${newsStrip()}
 ${related("")}
 ${F.html}
 ${ad("bottom")}`,

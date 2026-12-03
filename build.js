@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CUR, VS_TRY, KARATS, TR_COINS, renderBody, cross, crossOfficial, gram, silverGram, ozUsd, fmt, pct, fmtPct, spark, merge, sypNew, marketMap, mid } from "./core.js";
 import { GUIDES } from "./guides.js";
-import { DEFAULT_FEEDS, fetchNews, mockNews, tickerOf } from "./news.js";
+import { DEFAULT_FEEDS, EN_FEEDS, RX_EN, fetchNews, mockNews, mockNewsEn, tickerOf } from "./news.js";
 import { enPages, EN_ALT, EN_NAV } from "./en.js";
 
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
@@ -54,7 +54,8 @@ async function load() {
   hist.push({ d: iso(today), r: now });
   const posts = (await getJson(`${SB}/rest/v1/site_posts?select=*&published=eq.true&order=created_at.desc&limit=100`, true)) || [];
   const news = await fetchNews(CFG.newsFeeds && CFG.newsFeeds.length ? CFG.newsFeeds : DEFAULT_FEEDS).catch(() => []);
-  return { now, hist, market, news, posts, ts: Date.now(), src: { er: !!er, fz: !!fz, spot: !!spot } };
+  const newsEn = await fetchNews(CFG.newsFeedsEn && CFG.newsFeedsEn.length ? CFG.newsFeedsEn : EN_FEEDS, { rx: RX_EN, maxAgeDays: 5 }).catch(() => []);
+  return { now, hist, market, news, newsEn, posts, ts: Date.now(), src: { er: !!er, fz: !!fz, spot: !!spot } };
 }
 const SB = "https://skkvhplchwxjdaoxoacw.supabase.co";
 const SBKEY = "sb_publishable_M94vRMvLxnbjVbSJ5E1Fqw_gvugmIYO";
@@ -91,7 +92,7 @@ function mock() {
   hist.forEach((h, i) => { h.r.M = { USD: 117.35 * (1 - (30 - i) * 0.0009), TRY: 2.775, EUR: 136 }; h.r.XAG = 1 / 52.4; });
   hist[hist.length - 1].r.M = marketMap(market);
   const ts = Date.UTC(2026, 11, 1, 11, 0);
-  return { now: hist[hist.length - 1].r, hist, market, news: mockNews(ts), posts: mockPosts(ts), ts, src: { er: true, fz: true } };
+  return { now: hist[hist.length - 1].r, hist, market, news: mockNews(ts), newsEn: mockNewsEn(ts), posts: mockPosts(ts), ts, src: { er: true, fz: true } };
 }
 
 // ---------------------------------------------------------------- أدوات
@@ -206,7 +207,7 @@ ${body}
       <p class="muted">Live lira, Syrian pound and gold prices for Turkey and Syria.</p></div>
     <div><b>Exchange rates</b><a href="/en/euro-to-turkish-lira.html">Euro to lira</a><a href="/en/pound-to-turkish-lira.html">Pound to lira</a><a href="/en/dollar-to-turkish-lira.html">Dollar to lira</a><a href="/en/syrian-pound-black-market-rate.html">Syrian pound rate</a></div>
     <div><b>Visiting Turkey</b><a href="/en/istanbul-prices.html">Istanbul prices</a><a href="/en/grand-bazaar-gold-price.html">Buying gold</a><a href="/en/tipping-cash-or-card-turkey.html">Tipping, cash or card</a><a href="/en/cost-of-living-turkey.html">Cost of living</a><a href="/en/property-price-converter.html">Property converter</a></div>
-    <div><b>Site</b><a href="/en/about.html">About</a><a href="/en/about.html#contact">Contact</a><a href="/en/old-vs-new-syrian-pound.html">Old vs new Syrian pound</a><a href="/" lang="ar">العربية</a></div>
+    <div><b>Site</b><a href="/en/news.html">News</a><a href="/en/about.html">About</a><a href="/en/about.html#contact">Contact</a><a href="/en/old-vs-new-syrian-pound.html">Old vs new Syrian pound</a><a href="/" lang="ar">العربية</a></div>
   </div>
   <p class="disc">Rates are approximate, for information only, and may differ from banks, exchange offices and jewellers. Data: <a href="https://www.exchangerate-api.com" rel="noopener">Rates By Exchange Rate API</a> and <a href="https://github.com/fawazahmed0/exchange-api" rel="noopener">Exchange API</a>.</p>
   <p class="muted small">© ${new Date().getFullYear()} ${esc(CFG.nameEn)}</p>
@@ -728,7 +729,7 @@ BUILD_V = String(DATA.ts).slice(-6);
 buildPages();
 newsPage();
 postPages();
-enPages({ page, DATA, v, esc, BASE, CFG, guilloche, histOf, changeOf, crumbs, ad });
+enPages({ page, DATA, v, esc, BASE, CFG, guilloche, histOf, changeOf, crumbs, ad, tickerOf });
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 for (const p of pages) { const f = path.join(OUT, p.file); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, layout(p)); }
