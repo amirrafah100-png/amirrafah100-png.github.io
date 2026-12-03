@@ -9,7 +9,6 @@ permissions:
   contents: read
   pages: write
   id-token: write
-  actions: write
 concurrency:
   group: pages
   cancel-in-progress: true
@@ -47,12 +46,3 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
-  # جيت هب بيوقف التشغيل التلقائي إذا ما صار تعديل عالمستودع 60 يوم — هاد بيمنع التوقف
-  keepalive:
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: gautamkrishnar/keepalive-workflow@v2
