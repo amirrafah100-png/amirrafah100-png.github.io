@@ -27,8 +27,10 @@ function ratesMsg() {
   for (const c of T.cities.slice(0, 6)) L.push(`    • ${esc(c.city)}: شراء ${nf(c.buy, 2)} · مبيع ${nf(c.sell, 2)}`);
   L.push("", `💶 اليورو بالتركي: <b>${auto(T.eurTry)}</b> ₺${chg(T.eurTryChg)}`);
   L.push(`🔁 التركي بالسوري: <b>${auto(T.trySyp)}</b> ل.س`, "");
-  L.push(`🪙 <b>الذهب (للغرام الخام)</b>`);
-  L.push(`عيار 24: <b>${nf(T.g24, 0)}</b> ₺`, `عيار 21: <b>${nf(T.g21, 0)}</b> ₺ · <b>${nf(T.g21syp, 0)}</b> ل.س`, `عيار 18: <b>${nf(T.g18, 0)}</b> ₺`);
+  L.push(`🪙 <b>الذهب (سعر الغرام الخام)</b>`);
+  for (const g of T.gold || []) {
+    L.push(`<b>عيار ${g.k}</b>`, `    💵 <b>$${nf(g.usd, 2)}</b>  ·  🇹🇷 <b>${nf(g.try, 0)}</b> ₺  ·  🇸🇾 <b>${nf(g.syp, 0)}</b> ل.س`);
+  }
   L.push(`الأونصة: <b>$${nf(T.oz, 2)}</b>${chg(T.ozChg)}`, "");
   L.push(`الليرة السورية بالجديدة (100 قديمة = 1 جديدة).`, `📈 الأسعار لحظة بلحظة: ${T.base.replace(/^https?:\/\//, "")}`);
   return L.join("\n");

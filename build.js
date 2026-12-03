@@ -851,7 +851,7 @@ fs.writeFileSync(path.join(OUT, "404.html"), layout({ title: `الصفحة مش 
     eurTry: cross(N, "EUR", "TRY"), eurTryChg: ch((r) => cross(r, "EUR", "TRY")),
     usdSyp: cross(N, "USD", "SYP"), sypMarket: !!(N.M && N.M.USD), trySyp: cross(N, "TRY", "SYP"),
     cities: mk.map((x) => ({ city: x.city_ar, buy: +x.buy, sell: +x.sell })),
-    g24: gram(N, 0.999, "TRY"), g21: gram(N, 0.875, "TRY"), g21syp: gram(N, 0.875, "SYP"), g18: gram(N, 0.75, "TRY"), oz: ozUsd(N), ozChg: ch((r) => gram(r, 0.999, "USD")),
+    gold: [[24, 0.999], [22, 0.916], [21, 0.875], [18, 0.75]].map(([k, p]) => ({ k, usd: gram(N, p, "USD"), try: gram(N, p, "TRY"), syp: gram(N, p, "SYP") })), g24: gram(N, 0.999, "TRY"), g21: gram(N, 0.875, "TRY"), g21syp: gram(N, 0.875, "SYP"), g18: gram(N, 0.75, "TRY"), oz: ozUsd(N), ozChg: ch((r) => gram(r, 0.999, "USD")),
     posts: (DATA.posts || []).slice(0, 10).map((p) => ({ title: p.title, slug: p.slug, summary: p.summary || "", image: p.image_url || "", at: p.created_at })),
   }));
 }
