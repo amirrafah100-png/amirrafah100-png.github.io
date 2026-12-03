@@ -12,6 +12,7 @@ const CFG = JSON.parse(fs.readFileSync(path.join(ROOT, "site.config.json"), "utf
 const MOCK = process.argv.includes("--mock");
 const BASE = CFG.baseUrl.replace(/\/$/, "");
 CFG.nameEn ||= "Sooq Rates";
+const TG = (CFG.telegram || "").trim().replace(/^@/, "https://t.me/");
 const AR_ALT = Object.fromEntries(Object.entries(EN_ALT).map(([a, e]) => [e, a]));
 
 // ---------------------------------------------------------------- البيانات
@@ -165,7 +166,7 @@ ${body}
       <p class="muted">${esc(CFG.tagline)}</p></div>
     <div><b>العملات</b>${PAIRS.slice(0, 6).map((p) => `<a href="/${slug(p)}.html">${CUR[p.from].short} ← ${p.to === "SYP" ? "سوري" : "تركي"}</a>`).join("")}</div>
     <div><b>الليرة السورية</b>${PAIRS.filter((p) => p.to === "SYP").map((p) => `<a href="/${slug(p)}.html">${CUR[p.from].short} بالسوري</a>`).join("")}<a href="/gold-syria.html">الذهب في سوريا</a></div>
-    <div><b>الموقع</b><a href="/en/" lang="en">English</a><a href="/news.html">الأخبار</a><a href="/guides/">الأدلة</a><a href="/about.html">من نحن</a><a href="/about.html#contact">تواصل معنا</a><a href="/privacy.html">الخصوصية وإخلاء المسؤولية</a></div>
+    <div><b>الموقع</b>${TG ? `<a href="${esc(TG)}" rel="noopener">📢 قناة تلغرام</a>` : ""}<a href="/en/" lang="en">English</a><a href="/news.html">الأخبار</a><a href="/guides/">الأدلة</a><a href="/about.html">من نحن</a><a href="/about.html#contact">تواصل معنا</a><a href="/privacy.html">الخصوصية وإخلاء المسؤولية</a></div>
   </div>
   <p class="disc">الأسعار تقريبية للاطلاع فقط وقد تختلف عن أسعار البنوك ومحلات الصرافة والصاغة. مصادر البيانات: <a href="https://www.exchangerate-api.com" rel="noopener">Rates By Exchange Rate API</a> و<a href="https://github.com/fawazahmed0/exchange-api" rel="noopener">Exchange API</a>.</p>
   <p class="muted small">© ${new Date().getFullYear()} ${esc(CFG.name)}</p>
@@ -429,7 +430,9 @@ function homeBody() {
   <div class="fxlist" role="tabpanel" id="fp-syp" aria-labelledby="ft-syp" hidden>${["USD", "EUR", "TRY", "SAR", "AED", "JOD", "EGP", "IQD"].map((c) => fxRow(c, "SYP")).join("")}</div>
 </section>`;
 
+  const tg = TG ? `<a class="tgcta" href="${esc(TG)}" rel="noopener"><span class="tg-i" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M21.9 4.3 18.7 19.5c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.2 13.2 1.4 11.7c-1-.3-1-1 .2-1.5L20.6 2.9c.9-.3 1.6.2 1.3 1.4z"/></svg></span><span><b>الأسعار بتوصلك عالتلغرام</b><small>3 مرات باليوم، الدولار والذهب بالتركي والسوري</small></span><span class="tg-go">اشترك</span></a>` : "";
   return `${hero}
+${tg}
 ${ad("top")}
 ${syria}
 ${gold}
@@ -838,4 +841,18 @@ if (CFG.appAdsTxt) fs.writeFileSync(path.join(OUT, "app-ads.txt"), CFG.appAdsTxt
 if (CFG.adsTxt) fs.writeFileSync(path.join(OUT, "ads.txt"), CFG.adsTxt.trim() + "\n");
 fs.writeFileSync(path.join(OUT, ".nojekyll"), "");
 fs.writeFileSync(path.join(OUT, "404.html"), layout({ title: `الصفحة مش موجودة — ${CFG.name}`, desc: "", url: "/404.html", body: `<article class="art"><h1>الصفحة مش موجودة</h1><p>يمكن الرابط تغيّر. ارجع على <a href="/">الرئيسية</a> وشوف أسعار اليوم.</p></article>` }));
+// ملخص للبوت تبع تلغرام (برا مجلد الموقع)
+{
+  const N = DATA.now, ch = (fn) => changeOf(fn);
+  const mk = (DATA.market || []).filter((x) => x.base === "USD").sort((a, b) => a.sort - b.sort);
+  fs.writeFileSync(path.join(ROOT, ".tg.json"), JSON.stringify({
+    ts: DATA.ts, base: BASE, name: CFG.name, hours: CFG.telegramHours || [9, 14, 20],
+    usdTry: cross(N, "USD", "TRY"), usdTryChg: ch((r) => cross(r, "USD", "TRY")),
+    eurTry: cross(N, "EUR", "TRY"), eurTryChg: ch((r) => cross(r, "EUR", "TRY")),
+    usdSyp: cross(N, "USD", "SYP"), sypMarket: !!(N.M && N.M.USD), trySyp: cross(N, "TRY", "SYP"),
+    cities: mk.map((x) => ({ city: x.city_ar, buy: +x.buy, sell: +x.sell })),
+    g24: gram(N, 0.999, "TRY"), g21: gram(N, 0.875, "TRY"), g21syp: gram(N, 0.875, "SYP"), g18: gram(N, 0.75, "TRY"), oz: ozUsd(N), ozChg: ch((r) => gram(r, 0.999, "USD")),
+    posts: (DATA.posts || []).slice(0, 10).map((p) => ({ title: p.title, slug: p.slug, summary: p.summary || "", image: p.image_url || "", at: p.created_at })),
+  }));
+}
 console.log(`✓ ${(DATA.posts || []).length} خبر خاص — ${(DATA.news || []).length} خبر — ${pages.length} صفحة — ${when(DATA.ts)} — USD/TRY ${fmt(cross(DATA.now, "USD", "TRY"))} — SYP ${fmt(sypNew(DATA.now))}`);
