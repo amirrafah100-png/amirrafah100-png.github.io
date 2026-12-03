@@ -147,6 +147,21 @@ document.querySelectorAll("[data-tabgroup]").forEach((g) => {
   });
 });
 
+// الإعلانات (Adsterra): كل مكان بياخد المقاس المناسب للشاشة، وجوا إطار لحاله حتى ما يأثر على الصفحة
+(function ads() {
+  const A = window.__ADS; if (!A) return;
+  const wide = innerWidth >= 760;
+  document.querySelectorAll("[data-ad]").forEach((el) => {
+    const s = A.slots[el.dataset.ad]; const ids = s ? [].concat(wide ? s.d : s.m) : []; const u = ids.map((i) => A.units[i]).find(Boolean);
+    if (!u) { el.remove(); return; }
+    if (u.html) { el.innerHTML = u.html; el.querySelectorAll("script").forEach((o) => { const n = document.createElement("script"); [...o.attributes].forEach((a) => n.setAttribute(a.name, a.value)); n.text = o.text; o.replaceWith(n); }); return; }
+    const f = document.createElement("iframe");
+    f.width = u.w; f.height = u.h; f.title = "إعلان"; f.loading = "lazy"; f.setAttribute("scrolling", "no"); f.style.border = "0";
+    f.srcdoc = `<!doctype html><html><body style="margin:0;overflow:hidden"><script>atOptions={key:"${u.key}",format:"iframe",height:${u.h},width:${u.w},params:{}};<\/script><script src="${A.base}${u.key}"><\/script></body></html>`;
+    el.appendChild(f);
+  });
+})();
+
 conv(); calcs();
 Promise.all([refresh(), market(false)]).then(() => metals(true));
 setInterval(() => { if (!document.hidden) metals(true); }, 60_000);

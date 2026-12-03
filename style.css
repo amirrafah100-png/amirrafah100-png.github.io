@@ -152,7 +152,9 @@ section>.board{margin-top:4px}
 .oldnew span{font-size:22px;color:var(--muted);padding-bottom:6px}
 
 /* الإعلانات */
-.ad{margin:22px auto;text-align:center;min-height:50px;overflow:hidden}
+.ad{margin:22px auto;text-align:center;overflow:hidden;max-width:100%}
+.ad iframe{display:block;margin:0 auto;max-width:100%}
+.ad[data-ad]:empty{display:none}
 
 /* التذييل */
 .foot{border-top:1px solid var(--line);background:var(--card);padding:28px 0 22px;font-size:14.5px}

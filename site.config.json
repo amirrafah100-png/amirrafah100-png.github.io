@@ -13,5 +13,52 @@
     "bottom": ""
   },
   "appAdsTxt": "google.com, pub-1038435049895583, DIRECT, f08c47fec0942fa0",
-  "adsTxt": ""
+  "adsTxt": "",
+  "adsterra": {
+    "base": "https://bauval.org/22/",
+    "units": {
+      "b728": {
+        "key": "edc6645148d182de160c9b61a6e3961b",
+        "w": 728,
+        "h": 90
+      },
+      "b320": {
+        "key": "97722bee2501c7b84138b5fa4df80c4c",
+        "w": 320,
+        "h": 50
+      },
+      "b300": {
+        "key": "95a0314f9b8bb97471bae188752d0ed4",
+        "w": 300,
+        "h": 250
+      },
+      "native": {
+        "html": "<div id=\"container-67954ad24de75fb833891f32fc6c1648\"></div><script async data-cfasync=\"false\" src=\"https://bauval.org/21/67954ad24de75fb833891f32fc6c1648\"></script>"
+      }
+    },
+    "slots": {
+      "top": {
+        "d": "b728",
+        "m": "b320"
+      },
+      "inline": {
+        "d": "b728",
+        "m": [
+          "b300",
+          "b320"
+        ]
+      },
+      "bottom": {
+        "d": [
+          "native",
+          "b728"
+        ],
+        "m": [
+          "native",
+          "b300",
+          "b320"
+        ]
+      }
+    }
+  }
 }
