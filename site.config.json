@@ -1,5 +1,6 @@
 {
   "name": "أسعار السوق",
+  "nameEn": "Sooq Rates",
   "tagline": "سعر الدولار والذهب في تركيا وسوريا — بسعر السوق ومحدّث تلقائياً.",
   "baseUrl": "https://sooqrates.com",
   "email": "",

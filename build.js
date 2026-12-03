@@ -4,12 +4,15 @@ import path from "node:path";
 import { CUR, VS_TRY, KARATS, TR_COINS, renderBody, cross, crossOfficial, gram, silverGram, ozUsd, fmt, pct, fmtPct, spark, merge, sypNew, marketMap, mid } from "./core.js";
 import { GUIDES } from "./guides.js";
 import { DEFAULT_FEEDS, fetchNews, mockNews, tickerOf } from "./news.js";
+import { enPages, EN_ALT, EN_NAV } from "./en.js";
 
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
 const OUT = path.join(ROOT, "site");
 const CFG = JSON.parse(fs.readFileSync(path.join(ROOT, "site.config.json"), "utf8"));
 const MOCK = process.argv.includes("--mock");
 const BASE = CFG.baseUrl.replace(/\/$/, "");
+CFG.nameEn ||= "Sooq Rates";
+const AR_ALT = Object.fromEntries(Object.entries(EN_ALT).map(([a, e]) => [e, a]));
 
 // ---------------------------------------------------------------- البيانات
 const ER = "https://open.er-api.com/v6/latest/USD";
@@ -108,7 +111,9 @@ const slug = (p) => `${p.from.toLowerCase()}-${p.to.toLowerCase()}`;
 const pairTitle = (p) => `سعر ${CUR[p.from].short} مقابل ${p.to === "SYP" ? "الليرة السورية" : "الليرة التركية"} اليوم`;
 
 // ---------------------------------------------------------------- القطع
-function layout({ title, desc, url, body, schema = [], active = "", noindex = false, image = "" }) {
+function layout(o) {
+  if (o.lang === "en") return layoutEn(o);
+  const { title, desc, url, body, schema = [], active = "", noindex = false, image = "" } = o;
   const nav = [["/", "الرئيسية", "home"], ["/usd-try.html", "الدولار والليرة", "usd"], ["/usd-syp.html", "الليرة السورية", "syp"], ["/gold-turkey.html", "الذهب", "gold"], ["/news.html", "أخبار", "news"], ["/guides/", "أدلة", "guides"]];
   const full = `${BASE}${url}`;
   return `<!doctype html>
@@ -119,6 +124,7 @@ function layout({ title, desc, url, body, schema = [], active = "", noindex = fa
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 ${noindex ? '<meta name="robots" content="noindex,nofollow">' : `<link rel="canonical" href="${full}">`}
+${hreflang(url)}
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${full}"><meta property="og:image" content="${esc(image || BASE + "/og.png")}"><meta property="og:locale" content="ar_AR"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0E4A35" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0B1511" media="(prefers-color-scheme: dark)">
@@ -135,6 +141,7 @@ ${CFG.headHtml || ""}
 <header class="top"><div class="wrap top-in">
   <a class="brand" href="/" aria-label="${esc(CFG.name)} — الرئيسية"><span class="seal" aria-hidden="true">${SEAL}</span><span class="bn">${esc(CFG.name)}</span></a>
   <nav class="nav" aria-label="الأقسام">${nav.map(([h, t, k]) => `<a href="${h}"${active === k ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
+  <a class="lang" href="${EN_ALT[url] || "/en/"}" hreflang="en" lang="en">EN</a>
 </div></header>
 <main id="main" class="wrap">
 ${body}
@@ -145,10 +152,64 @@ ${body}
       <p class="muted">${esc(CFG.tagline)}</p></div>
     <div><b>العملات</b>${PAIRS.slice(0, 6).map((p) => `<a href="/${slug(p)}.html">${CUR[p.from].short} ← ${p.to === "SYP" ? "سوري" : "تركي"}</a>`).join("")}</div>
     <div><b>الليرة السورية</b>${PAIRS.filter((p) => p.to === "SYP").map((p) => `<a href="/${slug(p)}.html">${CUR[p.from].short} بالسوري</a>`).join("")}<a href="/gold-syria.html">الذهب في سوريا</a></div>
-    <div><b>الموقع</b><a href="/news.html">الأخبار</a><a href="/guides/">الأدلة</a><a href="/about.html">من نحن</a><a href="/about.html#contact">تواصل معنا</a><a href="/privacy.html">الخصوصية وإخلاء المسؤولية</a></div>
+    <div><b>الموقع</b><a href="/en/" lang="en">English</a><a href="/news.html">الأخبار</a><a href="/guides/">الأدلة</a><a href="/about.html">من نحن</a><a href="/about.html#contact">تواصل معنا</a><a href="/privacy.html">الخصوصية وإخلاء المسؤولية</a></div>
   </div>
   <p class="disc">الأسعار تقريبية للاطلاع فقط وقد تختلف عن أسعار البنوك ومحلات الصرافة والصاغة. مصادر البيانات: <a href="https://www.exchangerate-api.com" rel="noopener">Rates By Exchange Rate API</a> و<a href="https://github.com/fawazahmed0/exchange-api" rel="noopener">Exchange API</a>.</p>
   <p class="muted small">© ${new Date().getFullYear()} ${esc(CFG.name)}</p>
+</div></footer>
+<script>window.__R=${JSON.stringify({ r: pick(DATA.now), ts: DATA.ts })};window.__SB=${JSON.stringify({ u: SB, k: SBKEY })};window.__P=${JSON.stringify(pick(DATA.hist.length > 1 ? DATA.hist[DATA.hist.length - 2].r : {}))};</script>
+<script type="module" src="/live.js?v=${BUILD_V}"></script>
+</body></html>`;
+}
+
+function hreflang(url) {
+  const ar = EN_ALT[url] ? url : AR_ALT[url], en = EN_ALT[url] || (AR_ALT[url] ? url : null);
+  if (!ar || !en) return "";
+  return `<link rel="alternate" hreflang="ar" href="${BASE}${ar}"><link rel="alternate" hreflang="en" href="${BASE}${en}"><link rel="alternate" hreflang="x-default" href="${BASE}${ar}">`;
+}
+function layoutEn({ title, desc, url, body, schema = [], active = "", noindex = false, image = "" }) {
+  const full = `${BASE}${url}`;
+  const ar = AR_ALT[url] || "/";
+  return `<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(desc)}">
+${noindex ? '<meta name="robots" content="noindex,nofollow">' : `<link rel="canonical" href="${full}">`}
+${hreflang(url)}
+<meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${full}"><meta property="og:image" content="${esc(image || BASE + "/og.png")}"><meta property="og:locale" content="en_GB"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0E4A35" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0B1511" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css?v=${BUILD_V}">
+${schema.map((s) => `<script type="application/ld+json">${JSON.stringify(s)}</script>`).join("\n")}
+${CFG.googleSiteVerification ? `<meta name="google-site-verification" content="${esc(CFG.googleSiteVerification)}">` : ""}${CFG.bingSiteVerification ? `<meta name="msvalidate.01" content="${esc(CFG.bingSiteVerification)}">` : ""}
+${CFG.headHtml || ""}
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap top-in">
+  <a class="brand" href="/en/" aria-label="${esc(CFG.nameEn)} home"><span class="seal" aria-hidden="true">${SEAL}</span><span class="bn">${esc(CFG.nameEn)}</span></a>
+  <nav class="nav" aria-label="Sections">${EN_NAV.map(([h, t, k]) => `<a href="${h}"${active === k ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
+  <a class="lang" href="${ar}" hreflang="ar" lang="ar">عربي</a>
+</div></header>
+<main id="main" class="wrap">
+${body}
+</main>
+<footer class="foot"><div class="wrap">
+  <div class="foot-grid">
+    <div><a class="brand sm" href="/en/"><span class="seal" aria-hidden="true">${SEAL}</span><span class="bn">${esc(CFG.nameEn)}</span></a>
+      <p class="muted">Live lira, Syrian pound and gold prices for Turkey and Syria.</p></div>
+    <div><b>Exchange rates</b><a href="/en/euro-to-turkish-lira.html">Euro to lira</a><a href="/en/pound-to-turkish-lira.html">Pound to lira</a><a href="/en/dollar-to-turkish-lira.html">Dollar to lira</a><a href="/en/syrian-pound-black-market-rate.html">Syrian pound rate</a></div>
+    <div><b>Visiting Turkey</b><a href="/en/istanbul-prices.html">Istanbul prices</a><a href="/en/grand-bazaar-gold-price.html">Buying gold</a><a href="/en/tipping-cash-or-card-turkey.html">Tipping, cash or card</a><a href="/en/cost-of-living-turkey.html">Cost of living</a><a href="/en/property-price-converter.html">Property converter</a></div>
+    <div><b>Site</b><a href="/en/about.html">About</a><a href="/en/about.html#contact">Contact</a><a href="/en/old-vs-new-syrian-pound.html">Old vs new Syrian pound</a><a href="/" lang="ar">العربية</a></div>
+  </div>
+  <p class="disc">Rates are approximate, for information only, and may differ from banks, exchange offices and jewellers. Data: <a href="https://www.exchangerate-api.com" rel="noopener">Rates By Exchange Rate API</a> and <a href="https://github.com/fawazahmed0/exchange-api" rel="noopener">Exchange API</a>.</p>
+  <p class="muted small">© ${new Date().getFullYear()} ${esc(CFG.nameEn)}</p>
 </div></footer>
 <script>window.__R=${JSON.stringify({ r: pick(DATA.now), ts: DATA.ts })};window.__SB=${JSON.stringify({ u: SB, k: SBKEY })};window.__P=${JSON.stringify(pick(DATA.hist.length > 1 ? DATA.hist[DATA.hist.length - 2].r : {}))};</script>
 <script type="module" src="/live.js?v=${BUILD_V}"></script>
@@ -667,6 +728,7 @@ BUILD_V = String(DATA.ts).slice(-6);
 buildPages();
 newsPage();
 postPages();
+enPages({ page, DATA, v, esc, BASE, CFG, guilloche, histOf, changeOf, crumbs, ad });
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 for (const p of pages) { const f = path.join(OUT, p.file); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, layout(p)); }

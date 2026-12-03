@@ -2,6 +2,9 @@
 import { cross, crossOfficial, gram, silverGram, ozUsd, fmt, fmtPct, merge, marketMap, renderBody, CUR } from "./core.js";
 
 let R = (window.__R && window.__R.r) || {};
+const EN = document.documentElement.lang === "en";
+const LOC = EN ? "en-GB" : "ar-u-nu-latn";
+const cname = (c) => (EN ? CUR[c].en : CUR[c].short);
 const prevDay = {};
 function evalF(f, r) {
   const [t, a, b, c] = f.split(" ");
@@ -27,9 +30,9 @@ function paint(flash) {
     if (now == null || was == null) return;
     const p = ((now - was) / was) * 100, up = p > 0.0005, dn = p < -0.0005;
     el.classList.toggle("up", up); el.classList.toggle("down", dn);
-    el.innerHTML = el.classList.contains("note-chg") ? `${up ? "▲" : dn ? "▼" : "■"} <span class="num">${fmtPct(p)}</span> عن أمس` : fmtPct(p);
+    el.innerHTML = el.classList.contains("note-chg") ? `${up ? "▲" : dn ? "▼" : "■"} <span class="num">${fmtPct(p)}</span> ${EN ? "vs yesterday" : "عن أمس"}` : fmtPct(p);
   });
-  conv();
+  conv(); calcs();
 }
 async function j(u) { try { const r = await fetch(u, { cache: "no-store" }); return r.ok ? await r.json() : null; } catch { return null; } }
 async function refresh() {
@@ -44,7 +47,7 @@ async function refresh() {
   R = n;
   const t = er && er.time_last_update_unix ? er.time_last_update_unix * 1000 : Date.now();
   const el = document.querySelector("[data-ts]");
-  if (el && t > (window.__R?.ts || 0)) el.textContent = new Date(t).toLocaleString("ar-u-nu-latn", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+  if (el && t > (window.__R?.ts || 0)) el.textContent = new Date(t).toLocaleString(LOC, { timeZone: "Europe/Istanbul", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
   paint(true);
 }
 
@@ -55,7 +58,7 @@ function conv() {
   const amt = parseFloat(String(a.value).replace(/,/g, "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)));
   const x = cross(R, f.value, t.value);
   o.textContent = isFinite(amt) && x != null ? fmt(amt * x) : "—";
-  if (n && x != null) n.textContent = `1 ${CUR[f.value].short} = ${fmt(x)} ${CUR[t.value].short}`;
+  if (n && x != null) n.textContent = `1 ${cname(f.value)} = ${fmt(x)} ${cname(t.value)}`;
 }
 ["ca", "cf", "ct"].forEach((id) => $(id)?.addEventListener("input", conv));
 $("cs")?.addEventListener("click", () => { const f = $("cf"), t = $("ct"); [f.value, t.value] = [t.value, f.value]; conv(); });
@@ -89,11 +92,52 @@ async function market(flash) {
     if (x.updated_at > latest) latest = x.updated_at;
   });
   const te = document.querySelector("[data-mkt-ts]");
-  if (te && latest) te.textContent = new Date(latest).toLocaleString("ar-u-nu-latn", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false });
+  if (te && latest) te.textContent = new Date(latest).toLocaleString(LOC, { timeZone: "Europe/Istanbul", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false });
   paint(flash);
 }
 
-conv();
+// اختيار العملة (القسم الإنكليزي): € / £ / $
+const SYMS = { EUR: "€", GBP: "£", USD: "$", TRY: "₺" };
+document.querySelectorAll("[data-cur] button").forEach((b) => b.addEventListener("click", () => {
+  const c = b.dataset.c;
+  document.querySelectorAll("[data-cur] button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.c === c)));
+  document.querySelectorAll("[data-tpl]").forEach((el) => { el.dataset.f = el.dataset.tpl.replace("{C}", c); });
+  document.querySelectorAll("[data-sym]").forEach((el) => { el.textContent = SYMS[c] || c; });
+  paint(false);
+}));
+
+// الحاسبات: «هل السعر منصف؟» (ذهب) و«تكاليف شراء العقار»
+const num = (id) => { const e = $(id); return e ? parseFloat(String(e.value).replace(/[, ]/g, "")) : NaN; };
+function calcs() {
+  const gr = $("gb-r");
+  if (gr) {
+    const w = num("gb-w"), k = +$("gb-k").value, p = num("gb-p"), c = $("gb-c").value;
+    const raw = gram(R, k, c), val = raw == null || !(w > 0) ? null : raw * w;
+    if (val == null) { gr.textContent = "Enter the weight in grams."; }
+    else {
+      let h = `Raw gold value: <b class="num">${SYMS[c] || ""}${fmt(val, c === "TRY" ? 0 : 2)}</b>`;
+      if (p > 0) {
+        const m = ((p - val) / val) * 100;
+        const verdict = m < 0 ? "below raw gold value: double-check weight and karat" : m <= 8 ? "close to raw gold: a good price (typical for coins, bars, plain pieces)" : m <= 20 ? "normal workmanship for most jewellery" : m <= 35 ? "on the high side: compare other shops" : "very high: negotiate or walk away";
+        h += `<br>Markup: <b class="num">${m >= 0 ? "+" : ""}${m.toFixed(1)}%</b> — ${verdict}.`;
+      }
+      gr.innerHTML = h;
+    }
+  }
+  const po = $("pp-out");
+  if (po) {
+    const P = num("pp-p"), m2 = num("pp-m"), c = $("pp-c").value, t = +$("pp-t").value, ag = $("pp-a").checked;
+    const x = cross(R, "TRY", c); if (!(P > 0) || x == null) { po.innerHTML = '<tr><td>Enter a price in lira.</td></tr>'; return; }
+    const eurTry = cross(R, "EUR", "TRY") || 0;
+    const items = [["Title deed fee", P * t], ...(ag ? [["Agent fee (2% + VAT)", P * 0.024]] : []), ["Land registry fee", 48417], ["DASK earthquake insurance", 2000], ["Sworn translator", 150 * eurTry], ["Currency purchase tax (DAB 0.2%)", P * 0.002]];
+    const costs = items.reduce((a, [, v]) => a + v, 0);
+    const s = SYMS[c] || c, row = (l, v, b) => `<tr${b ? ' class="tot"' : ""}><th scope="row">${l}</th><td class="r num">${fmt(v, 0)} ₺</td><td class="r num">${s}${fmt(v * x, 0)}</td></tr>`;
+    po.innerHTML = row("Price", P) + (m2 > 0 ? `<tr><th scope="row">Per m²</th><td class="r num">${fmt(P / m2, 0)} ₺</td><td class="r num">${s}${fmt((P / m2) * x, 0)}</td></tr>` : "") + items.map(([l, v]) => row(l, v)).join("") + row(`Buying costs (${((costs / P) * 100).toFixed(1)}%)`, costs, true) + row("Total", P + costs, true);
+  }
+}
+["gb-w", "gb-k", "gb-p", "gb-c", "pp-p", "pp-m", "pp-c", "pp-t", "pp-a"].forEach((id) => { $(id)?.addEventListener("input", calcs); $(id)?.addEventListener("change", calcs); });
+
+conv(); calcs();
 Promise.all([refresh(), market(false)]).then(() => metals(true));
 setInterval(() => { if (!document.hidden) metals(true); }, 60_000);
 setInterval(() => { if (!document.hidden) market(true); }, 5 * 60_000);
@@ -102,6 +146,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) { me
 // الأخبار: «منذ …» بتتحدث، وتبويبات التصفية
 function agoText(iso) {
   const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  if (EN) return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
   return m < 1 ? "الآن" : m < 60 ? `منذ ${m} دقيقة` : m < 1440 ? `منذ ${Math.round(m / 60)} ساعة` : `منذ ${Math.round(m / 1440)} يوم`;
 }
 function ages() { document.querySelectorAll("time[data-ago]").forEach((t) => { t.textContent = agoText(t.getAttribute("datetime")); }); }
@@ -130,7 +175,7 @@ if (box) {
     const fresh = rows.filter((p) => !have.has(`/news/${p.slug}.html`));
     if (!fresh.length) return;
     const tagsOf = (p) => [CATS[p.category], p.syria ? "سوريا" : "", p.turkey ? "تركيا" : ""].filter(Boolean).join(" · ");
-    box.insertAdjacentHTML("afterbegin", fresh.map((p) => `<article class="pcard" data-cat="${[p.category, p.syria ? "syria" : "", p.turkey ? "turkey" : "", "ours"].filter(Boolean).join(" ")}"><a class="pc-a" href="/news/p.html#${esc(p.slug)}">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy">` : '<span class="pc-ph" aria-hidden="true">📰</span>'}<span class="pc-t"><span class="ntag">${esc(tagsOf(p))}</span><h3>${esc(p.title)}</h3>${p.summary ? `<span class="pc-s">${esc(p.summary)}</span>` : ""}<span class="nsrc"><time datetime="${esc(p.created_at)}" data-ago>${agoText(p.created_at)}</time></span></span></a></article>`).join(""));
+    box.insertAdjacentHTML("afterbegin", fresh.map((p) => `<article class="pcard" data-cat="${[p.category, p.syria ? "syria" : "", p.turkey ? "turkey" : "", "ours"].filter(Boolean).join(" ")}"><a class="pc-a" href="/news/p.html#${esc(p.slug)}">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy">` : '<span class="pc-ph" aria-hidden="true"><svg viewBox="0 0 40 40" width="56" height="56"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="20" cy="20" r="14.5" fill="none" stroke="currentColor" stroke-width=".6" stroke-dasharray="1.4 1.6"/><path d="M13 23.5c2.2 2.6 5 3.4 8 2.6 3-.8 5-3.4 5.2-6.4M20 10.5v19M16.2 15.6l7.6-2.6M16.2 19.6l7.6-2.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>'}<span class="pc-t"><span class="ntag">${esc(tagsOf(p))}</span><h3>${esc(p.title)}</h3>${p.summary ? `<span class="pc-s">${esc(p.summary)}</span>` : ""}<span class="nsrc"><time datetime="${esc(p.created_at)}" data-ago>${agoText(p.created_at)}</time></span></span></a></article>`).join(""));
     box.querySelectorAll(".pcard.big").forEach((c) => c.classList.remove("big")); box.firstElementChild?.classList.add("big");
   });
 }

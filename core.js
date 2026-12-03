@@ -2,20 +2,20 @@
 export const OZ = 31.1034768;
 
 export const CUR = {
-  USD: { ar: "الدولار الأمريكي", short: "دولار", sym: "$" },
-  EUR: { ar: "اليورو", short: "يورو", sym: "€" },
-  TRY: { ar: "الليرة التركية", short: "ليرة تركية", sym: "₺" },
-  SYP: { ar: "الليرة السورية", short: "ليرة سورية", sym: "ل.س" },
-  GBP: { ar: "الجنيه الإسترليني", short: "جنيه إسترليني", sym: "£" },
-  SAR: { ar: "الريال السعودي", short: "ريال سعودي", sym: "ر.س" },
-  AED: { ar: "الدرهم الإماراتي", short: "درهم إماراتي", sym: "د.إ" },
-  KWD: { ar: "الدينار الكويتي", short: "دينار كويتي", sym: "د.ك" },
-  QAR: { ar: "الريال القطري", short: "ريال قطري", sym: "ر.ق" },
-  JOD: { ar: "الدينار الأردني", short: "دينار أردني", sym: "د.أ" },
-  IQD: { ar: "الدينار العراقي", short: "دينار عراقي", sym: "د.ع" },
-  EGP: { ar: "الجنيه المصري", short: "جنيه مصري", sym: "ج.م" },
-  LBP: { ar: "الليرة اللبنانية", short: "ليرة لبنانية", sym: "ل.ل" },
-  CHF: { ar: "الفرنك السويسري", short: "فرنك سويسري", sym: "CHF" },
+  USD: { ar: "الدولار الأمريكي", short: "دولار", sym: "$", en: "US dollar" },
+  EUR: { ar: "اليورو", short: "يورو", sym: "€", en: "Euro" },
+  TRY: { ar: "الليرة التركية", short: "ليرة تركية", sym: "₺", en: "Turkish lira" },
+  SYP: { ar: "الليرة السورية", short: "ليرة سورية", sym: "ل.س", en: "Syrian pound" },
+  GBP: { ar: "الجنيه الإسترليني", short: "جنيه إسترليني", sym: "£", en: "British pound" },
+  SAR: { ar: "الريال السعودي", short: "ريال سعودي", sym: "ر.س", en: "Saudi riyal" },
+  AED: { ar: "الدرهم الإماراتي", short: "درهم إماراتي", sym: "د.إ", en: "UAE dirham" },
+  KWD: { ar: "الدينار الكويتي", short: "دينار كويتي", sym: "د.ك", en: "Kuwaiti dinar" },
+  QAR: { ar: "الريال القطري", short: "ريال قطري", sym: "ر.ق", en: "Qatari riyal" },
+  JOD: { ar: "الدينار الأردني", short: "دينار أردني", sym: "د.أ", en: "Jordanian dinar" },
+  IQD: { ar: "الدينار العراقي", short: "دينار عراقي", sym: "د.ع", en: "Iraqi dinar" },
+  EGP: { ar: "الجنيه المصري", short: "جنيه مصري", sym: "ج.م", en: "Egyptian pound" },
+  LBP: { ar: "الليرة اللبنانية", short: "ليرة لبنانية", sym: "ل.ل", en: "Lebanese pound" },
+  CHF: { ar: "الفرنك السويسري", short: "فرنك سويسري", sym: "CHF", en: "Swiss franc" },
 };
 /** العملات اللي إلها صفحة مقابل الليرة التركية. */
 export const VS_TRY = ["USD", "EUR", "GBP", "SAR", "AED", "KWD", "QAR", "JOD", "IQD", "EGP", "CHF", "SYP"];
@@ -80,7 +80,7 @@ export function fmt(v, d) {
   return v.toLocaleString("en-US", { minimumFractionDigits: n, maximumFractionDigits: n });
 }
 export function pct(now, prev) { if (!now || !prev) return null; return ((now - prev) / prev) * 100; }
-export function fmtPct(p) { if (p == null || !isFinite(p)) return ""; const s = p > 0 ? "+" : p < 0 ? "−" : ""; return s + Math.abs(p).toFixed(2) + "%"; }
+export function fmtPct(p) { if (p == null || !isFinite(p)) return ""; if (Math.abs(p) < 0.005) return "0.00%"; const s = p > 0 ? "+" : p < 0 ? "−" : ""; return s + Math.abs(p).toFixed(2) + "%"; }
 
 /** مسار SVG صغير (sparkline) من قائمة قيم. */
 export function spark(vals, w = 320, h = 64, pad = 4) {
