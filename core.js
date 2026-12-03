@@ -116,6 +116,7 @@ export function renderBody(text) {
 // ---------------------------------------------------------------- لوحة أسعار الصرافة (من صفحة الإدارة)
 export const PAIR_NAMES = { USD: "الدولار", TRY: "الليرة التركية", SYP: "الليرة السورية", EUR: "اليورو", SAR: "الريال السعودي", AED: "الدرهم الإماراتي", GBP: "الجنيه الإسترليني", JOD: "الدينار الأردني", KWD: "الدينار الكويتي", QAR: "الريال القطري" };
 export const PAIR_FLAGS = { USD: "🇺🇸", TRY: "🇹🇷", SYP: "🇸🇾", EUR: "🇪🇺", SAR: "🇸🇦", AED: "🇦🇪", GBP: "🇬🇧", JOD: "🇯🇴", KWD: "🇰🇼", QAR: "🇶🇦" };
+export const PAIR_SHORT = { USD: "دولار", TRY: "تركي", SYP: "سوري", EUR: "يورو", SAR: "ريال", AED: "درهم", GBP: "إسترليني", JOD: "دينار أردني", KWD: "دينار كويتي", QAR: "ريال قطري" };
 export const PAIR_ORDER = ["USD-SYP", "TRY-SYP", "USD-TRY", "EUR-SYP", "EUR-USD", "USD-SAR"];
 /** سعر واحد لكل زوج: «عام» أول، وإلا أول مدينة بالترتيب. */
 export function boardPairs(rows) {
@@ -132,7 +133,7 @@ const fx4 = (x) => { if (!(x > 0)) return "—"; if (x >= 1000) return fmt(x, 0)
 export function boardCards(rows) {
   return boardPairs(rows).map((x) => {
     const [a, q] = x.k.split("-");
-    return `<article class="xc"><h3><span>${PAIR_FLAGS[a] || ""} ${escH(PAIR_NAMES[a] || a)}</span><span class="xvs">مقابل</span><span>${PAIR_FLAGS[q] || ""} ${escH(PAIR_NAMES[q] || q)}</span></h3>
+    return `<article class="xc"><h3><span class="ln"><span>${PAIR_FLAGS[a] || ""} ${escH(PAIR_NAMES[a] || a)}</span><span class="xvs">مقابل</span><span>${PAIR_FLAGS[q] || ""} ${escH(PAIR_NAMES[q] || q)}</span></span><span class="sn" aria-hidden="true">${PAIR_FLAGS[a] || ""} ${escH(PAIR_SHORT[a] || a)} ← ${escH(PAIR_SHORT[q] || q)} ${PAIR_FLAGS[q] || ""}</span></h3>
 <dl><div class="xb"><dt>الشراء</dt><dd class="num">${fx4(+x.buy)}</dd></div><div class="xs"><dt>المبيع</dt><dd class="num">${fx4(+x.sell)}</dd></div></dl></article>`;
   }).join("");
 }

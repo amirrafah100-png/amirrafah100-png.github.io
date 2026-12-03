@@ -386,11 +386,12 @@ function heroPanels() {
 function homeBody() {
   const N = DATA.now;
   const { tabs, panes } = heroPanels();
+  const HAS_X = (DATA.marketAll || []).length > 0;
   const hero = `<section class="hx" aria-labelledby="hx-h">
   <div class="hstage" data-tabgroup>
     ${guilloche()}
     <div class="hs-in">
-      <div class="hs-top"><h1 id="hx-h">أسعار السوق اليوم</h1><p class="live" data-live><span class="dot" aria-hidden="true"></span>مباشر · <time data-ts>${when(DATA.ts)}</time></p></div>
+      <div class="hs-top"><${HAS_X ? "h2" : "h1"} id="hx-h">أسعار السوق اليوم</${HAS_X ? "h2" : "h1"}><p class="live" data-live><span class="dot" aria-hidden="true"></span>مباشر · <time data-ts>${when(DATA.ts)}</time></p></div>
       <div class="hs-tabs" role="tablist" aria-label="اختر السعر">${tabs}</div>
       ${panes}
     </div>
@@ -442,15 +443,15 @@ function homeBody() {
   const all = DATA.marketAll || [];
   const bt = all.reduce((a, x) => (x.updated_at > a ? x.updated_at : a), "");
   const board = `<section class="hsec xboard" aria-labelledby="xb-h"${all.length ? "" : " hidden"} data-xwrap>
-  <div class="hsec-h"><h2 id="xb-h">أسعار الصرافة اليوم</h2><p class="muted small">آخر تحديث <time data-xts>${bt ? when(bt) : ""}</time></p></div>
+  <div class="hsec-h"><${all.length ? "h1" : "h2"} id="xb-h">أسعار الصرافة اليوم</${all.length ? "h1" : "h2"}><p class="muted small">آخر تحديث <time data-xts>${bt ? when(bt) : ""}</time></p></div>
   <div class="xgrid" data-xboard>${boardCards(all)}</div>
   <p class="muted small">الليرة السورية بالجديدة (100 قديمة = 1 جديدة) · السعر الرسمي للدولار (المصرف المركزي، تقريبي): <b class="num">${v("o USD SYP", off)}</b> ل.س</p>
 </section>`;
   const cityRows = rows.filter((x) => !String(x.id).endsWith(":general"));
   const tg = TG ? tgCta() : "";
-  return `${hero}
+  return `${board}
+${hero}
 ${tg}
-${board}
 ${ad("top")}
 ${cityRows.length || !all.length ? syria : ""}
 ${gold}
