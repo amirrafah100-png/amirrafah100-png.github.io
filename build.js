@@ -628,7 +628,7 @@ $("#pdel").onclick = async () => {
 };
 // ---------------- سعر السوق
 const CITIES = [["damascus","دمشق"],["aleppo","حلب"],["idlib","إدلب"],["homs","حمص"],["hama","حماة"],["latakia","اللاذقية"],["tartus","طرطوس"],["daraa","درعا"],["sweida","السويداء"],["deirezzor","دير الزور"],["hasakah","الحسكة"],["qamishli","القامشلي"],["raqqa","الرقة"],["azaz","اعزاز"],["albab","الباب"],["afrin","عفرين"]];
-const BASES = [["USD","دولار"],["EUR","يورو"],["TRY","ليرة تركية"],["SAR","ريال سعودي"]];
+const BASES = [["USD","دولار"],["EUR","يورو"],["TRY","ليرة تركية"],["SAR","ريال سعودي"],["AED","درهم إماراتي"],["GBP","جنيه إسترليني"],["JOD","دينار أردني"],["KWD","دينار كويتي"]];
 const del = new Set();
 try { $("#k").value = localStorage.getItem("sa3r_admin") || ""; } catch {}
 function row(x = { base: "USD", city: "damascus", buy: "", sell: "" }) {
@@ -851,6 +851,9 @@ fs.writeFileSync(path.join(OUT, "404.html"), layout({ title: `الصفحة مش 
     eurTry: cross(N, "EUR", "TRY"), eurTryChg: ch((r) => cross(r, "EUR", "TRY")),
     usdSyp: cross(N, "USD", "SYP"), sypMarket: !!(N.M && N.M.USD), trySyp: cross(N, "TRY", "SYP"),
     cities: mk.map((x) => ({ city: x.city_ar, buy: +x.buy, sell: +x.sell })),
+    syp: ["USD", "EUR", "TRY", "SAR", "AED", "GBP", "JOD", "KWD"].map((b) => ({ code: b, name: CUR[b].short, official: crossOfficial(N, b, "SYP"),
+      rows: (DATA.market || []).filter((x) => x.base === b).sort((a, c) => a.sort - c.sort).map((x) => ({ city: x.city_ar, buy: +x.buy, sell: +x.sell })) })),
+    tryList: ["USD", "EUR", "GBP", "SAR", "AED", "KWD", "QAR", "JOD", "CHF"].map((c) => ({ code: c, name: CUR[c].short, val: cross(N, c, "TRY"), chg: ch((r) => cross(r, c, "TRY")) })),
     gold: [[24, 0.999], [22, 0.916], [21, 0.875], [18, 0.75]].map(([k, p]) => ({ k, usd: gram(N, p, "USD"), try: gram(N, p, "TRY"), syp: gram(N, p, "SYP") })), g24: gram(N, 0.999, "TRY"), g21: gram(N, 0.875, "TRY"), g21syp: gram(N, 0.875, "SYP"), g18: gram(N, 0.75, "TRY"), oz: ozUsd(N), ozChg: ch((r) => gram(r, 0.999, "USD")),
     posts: (DATA.posts || []).slice(0, 10).map((p) => ({ title: p.title, slug: p.slug, summary: p.summary || "", image: p.image_url || "", at: p.created_at })),
   }));

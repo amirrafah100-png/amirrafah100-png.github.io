@@ -21,12 +21,18 @@ const link = (path, src) => `${T.base}${path}?utm_source=telegram&utm_medium=soc
 function ratesMsg() {
   const L = [];
   L.push(`📊 <b>أسعار السوق اليوم</b>`, `🕒 ${esc(when)} (توقيت إسطنبول)`, "");
-  L.push(`💵 <b>الدولار</b>`);
-  L.push(`🇹🇷 بالليرة التركية: <b>${auto(T.usdTry)}</b> ₺${chg(T.usdTryChg)}`);
-  L.push(`🇸🇾 بالليرة السورية${T.sypMarket ? " (سعر السوق)" : " (رسمي تقريبي)"}: <b>${auto(T.usdSyp)}</b> ل.س`);
-  for (const c of T.cities.slice(0, 6)) L.push(`    • ${esc(c.city)}: شراء ${nf(c.buy, 2)} · مبيع ${nf(c.sell, 2)}`);
-  L.push("", `💶 اليورو بالتركي: <b>${auto(T.eurTry)}</b> ₺${chg(T.eurTryChg)}`);
-  L.push(`🔁 التركي بالسوري: <b>${auto(T.trySyp)}</b> ل.س`, "");
+  const FLAG = { USD: "🇺🇸", EUR: "🇪🇺", TRY: "🇹🇷", SAR: "🇸🇦", AED: "🇦🇪", GBP: "🇬🇧", JOD: "🇯🇴", KWD: "🇰🇼", QAR: "🇶🇦", CHF: "🇨🇭" };
+  // سوريا: شراء ومبيع من سعر السوق (صفحة الإدارة)، وإذا ما في سعر سوق للعملة بنكتب السعر الرسمي
+  L.push(`🇸🇾 <b>بالليرة السورية الجديدة</b> (شراء · مبيع)`);
+  for (const c of T.syp || []) {
+    if (c.rows.length) {
+      const r = c.rows[0]; // سعر عام: أول سعر بالترتيب من صفحة الإدارة، بدون اسم مدينة
+      L.push(`${FLAG[c.code] || "💱"} ${esc(c.name)}: شراء <b>${auto(r.buy)}</b> · مبيع <b>${auto(r.sell)}</b>`);
+    } else if (["USD", "EUR", "TRY"].includes(c.code)) L.push(`${FLAG[c.code] || "💱"} ${esc(c.name)}: <b>${auto(c.official)}</b> (رسمي تقريبي)`);
+  }
+  L.push("", `🇹🇷 <b>بالليرة التركية</b> (السعر الوسطي)`);
+  for (const c of T.tryList || []) L.push(`${FLAG[c.code] || "💱"} ${esc(c.name)}: <b>${auto(c.val)}</b> ₺${chg(c.chg)}`);
+  L.push("");
   L.push(`🪙 <b>الذهب (سعر الغرام الخام)</b>`);
   for (const g of T.gold || []) {
     L.push(`<b>عيار ${g.k}</b>`, `    💵 <b>$${nf(g.usd, 2)}</b>  ·  🇹🇷 <b>${nf(g.try, 0)}</b> ₺  ·  🇸🇾 <b>${nf(g.syp, 0)}</b> ل.س`);
