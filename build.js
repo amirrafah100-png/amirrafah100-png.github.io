@@ -1,7 +1,7 @@
 /* سعر اليوم — يبني الموقع الثابت (site/) من أسعار حقيقية. تشغيل: node build.js  — للمعاينة بدون إنترنت: node build.js --mock */
 import fs from "node:fs";
 import path from "node:path";
-import { CUR, VS_TRY, KARATS, TR_COINS, renderBody, cross, crossOfficial, gram, silverGram, ozUsd, fmt, pct, fmtPct, spark, merge, sypNew, marketMap, mid, boardCards, boardLine, boardPairs } from "./core.js";
+import { CUR, VS_TRY, KARATS, TR_COINS, renderBody, cross, crossOfficial, gram, silverGram, ozUsd, fmt, pct, fmtPct, spark, merge, sypNew, marketMap, mid, boardCards, boardLine, boardPairs, PAIR_NAMES } from "./core.js";
 import { GUIDES } from "./guides.js";
 import { DEFAULT_FEEDS, EN_FEEDS, RX_EN, fetchNews, mockNews, mockNewsEn, tickerOf } from "./news.js";
 import { enPages, EN_ALT, EN_NAV } from "./en.js";
@@ -125,7 +125,7 @@ const PAIRS = [
   { from: "USD", to: "SYP" }, { from: "TRY", to: "SYP" }, { from: "EUR", to: "SYP" }, { from: "SAR", to: "SYP" },
 ];
 const slug = (p) => `${p.from.toLowerCase()}-${p.to.toLowerCase()}`;
-const pairTitle = (p) => `سعر ${CUR[p.from].short} مقابل ${p.to === "SYP" ? "الليرة السورية" : "الليرة التركية"} اليوم`;
+const pairTitle = (p) => `سعر ${PAIR_NAMES[p.from] || CUR[p.from].short} مقابل ${p.to === "SYP" ? "الليرة السورية" : "الليرة التركية"} اليوم`;
 
 // ---------------------------------------------------------------- القطع
 function layout(o) {
@@ -496,12 +496,14 @@ ${ad("bottom")}`,
     const tbl = `<table class="board amt"><caption>جدول التحويل السريع</caption><thead><tr><th scope="col">${CUR[p.from].short}</th><th scope="col" class="r">${toName}</th>${isSyp ? '<th scope="col" class="r">بالليرة القديمة</th>' : ""}</tr></thead><tbody>${amounts.map((a) => `<tr><th scope="row" class="num">${fmt(a, 0)}</th><td class="r">${v(`m ${a} ${p.from} ${p.to}`, val * a)}</td>${isSyp ? `<td class="r muted">${v(`m ${a * 100} ${p.from} ${p.to}`, val * a * 100, 0)}</td>` : ""}</tr>`).join("")}</tbody></table>`;
     const back = cross(N, p.to, p.from);
     const F = faq([
-      { q: `كم سعر ${CUR[p.from].short} اليوم ${isSyp ? "بالليرة السورية" : "في تركيا"}؟`, a: `1 ${CUR[p.from].short} = <b>${fmt(val)}</b> ${toName} تقريباً${isSyp ? ` (${fmt(val * 100, 0)} ليرة قديمة)` : ""}، حسب آخر تحديث ${when(DATA.ts)}.` },
+      ...(p.from === "USD" && !isSyp ? [{ q: "الدولار كم ليرة تركية اليوم؟", a: `الدولار الواحد اليوم = <b>${fmt(val)}</b> ليرة تركية تقريباً (السعر الوسطي)، يعني 100 دولار = <b>${fmt(val * 100, 0)}</b> ليرة تركية.` }] : []),
+      { q: `كم سعر ${PAIR_NAMES[p.from] || CUR[p.from].short} اليوم ${isSyp ? "بالليرة السورية" : "في تركيا"}؟`, a: `1 ${CUR[p.from].short} = <b>${fmt(val)}</b> ${toName} تقريباً${isSyp ? ` (${fmt(val * 100, 0)} ليرة قديمة)` : ""}، حسب آخر تحديث ${when(DATA.ts)}.` },
       { q: `كم ${CUR[p.from].short} بيساوي 100 ${p.to === "SYP" ? "ليرة سورية جديدة" : "ليرة تركية"}؟`, a: `100 ${toName} = <b>${fmt(back * 100)}</b> ${CUR[p.from].short} تقريباً.` },
       { q: "ليش السعر هون مختلف عن محل الصرافة؟", a: "الموقع بيعرض سعر وسطي تقريبي. محلات الصرافة والبنوك بيحطوا سعر شراء أقل وسعر مبيع أعلى، والفرق هو ربحهم." },
     ]);
     page(`${slug(p)}.html`, {
-      title: `${pairTitle(p)} — ${fmt(val)} | ${CFG.name}`, desc: `${pairTitle(p)}: 1 ${CUR[p.from].short} = ${fmt(val)} ${toName}. سعر محدّث تلقائياً مع حركة آخر 30 يوم ومحوّل وجدول تحويل.`,
+      title: p.from === "USD" && p.to === "TRY" ? `سعر الدولار مقابل الليرة التركية اليوم: الدولار كم ليرة تركية؟ ${fmt(val)} | ${CFG.name}`
+        : p.from === "USD" && p.to === "SYP" ? `سعر الدولار مقابل الليرة السورية اليوم بسعر السوق: ${fmt(val)} | ${CFG.name}` : `${pairTitle(p)} — ${fmt(val)} | ${CFG.name}`, desc: `${pairTitle(p)}: 1 ${CUR[p.from].short} = ${fmt(val)} ${toName}. سعر محدّث تلقائياً مع حركة آخر 30 يوم ومحوّل وجدول تحويل.`,
       active: isSyp ? "syp" : p.from === "USD" ? "usd" : "", schema: [F.schema, crumbs([["الرئيسية", "/"], [pairTitle(p), `/${slug(p)}.html`]])],
       body: `${note({ label: pairTitle(p), sub: isSyp ? `${DATA.now.M && Object.keys(DATA.now.M).length ? "سعر السوق" : "السعر الرسمي التقريبي"}: كم ${toName} بتساوي 1 ${CUR[p.from].short}` : `كم ${toName} بتساوي 1 ${CUR[p.from].short}`, f: `x ${p.from} ${p.to}`, val, series: histOf(fn), chg: ch, unit: isSyp ? "ل.س" : "₺",
         foot: isSyp ? `<p class="note-old">بالليرة القديمة: <b class="num">${v(`m 100 ${p.from} ${p.to}`, val * 100, 0)}</b></p>` : "" })}
@@ -525,7 +527,7 @@ ${ad("bottom")}`,
       { q: "شو الفرق بين السعر هون وسعر الصايغ؟", a: "هون سعر الذهب الخام حسب سعر الأونصة العالمي. الصايغ بيضيف أجرة الصياغة وربحه، فبيطلع سعر المحل أعلى." },
     ]);
     page(file, {
-      title: `${title} — عيار ${k}: ${fmt(fn(N))} | ${CFG.name}`, desc: `${title}: سعر غرام الذهب عيار 24 و22 و21 و18 و14${cur === "TRY" ? " وربع ونص وليرة الذهب التركية" : " بالليرة السورية الجديدة والدولار"}، محدّث تلقائياً.`,
+      title: cur === "TRY" ? `أسعار الذهب اليوم في تركيا عيار 21 و22 و24 — غرام 21: ${fmt(gram(N, 0.875, "TRY"))} ₺ | ${CFG.name}` : `أسعار الذهب اليوم في سوريا عيار 21 و18 — غرام 21: ${fmt(fn(N))} ل.س | ${CFG.name}`, desc: `${title}: سعر غرام الذهب عيار 24 و22 و21 و18 و14${cur === "TRY" ? " وربع ونص وليرة الذهب التركية" : " بالليرة السورية الجديدة والدولار"}، محدّث تلقائياً.`,
       active: "gold", schema: [F.schema, crumbs([["الرئيسية", "/"], [title, "/" + file]])],
       body: `${note({ label: title, sub: `غرام عيار ${k} الخام`, f: `g ${cur === "TRY" ? 0.999 : 0.875} ${cur}`, val: fn(N), series: histOf(fn), chg: changeOf(fn), unit: cur === "TRY" ? "₺" : "ل.س" })}
 ${ad("top")}
