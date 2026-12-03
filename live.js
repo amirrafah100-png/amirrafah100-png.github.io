@@ -97,7 +97,7 @@ async function market(flash) {
 }
 
 // اختيار العملة (القسم الإنكليزي): € / £ / $
-const SYMS = { EUR: "€", GBP: "£", USD: "$", TRY: "₺" };
+const SYMS = { EUR: "€", GBP: "£", USD: "$", TRY: "₺", SYP: "ل.س" };
 document.querySelectorAll("[data-cur] button").forEach((b) => b.addEventListener("click", () => {
   const c = b.dataset.c;
   document.querySelectorAll("[data-cur] button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.c === c)));
@@ -137,11 +137,28 @@ function calcs() {
 }
 ["gb-w", "gb-k", "gb-p", "gb-c", "pp-p", "pp-m", "pp-c", "pp-t", "pp-a"].forEach((id) => { $(id)?.addEventListener("input", calcs); $(id)?.addEventListener("change", calcs); });
 
+// تبويبات عامة (الواجهة، العملات)
+document.querySelectorAll("[data-tabgroup]").forEach((g) => {
+  const bs = [...g.querySelectorAll(":scope [role=tab]")];
+  const sel = (b, focus) => { bs.forEach((x) => { const on = x === b; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; const p = document.getElementById(x.getAttribute("aria-controls")); if (p) p.hidden = !on; }); if (focus) b.focus(); };
+  bs.forEach((b, i) => {
+    b.addEventListener("click", () => sel(b));
+    b.addEventListener("keydown", (e) => { const d = { ArrowLeft: 1, ArrowRight: -1 }[e.key] * (document.dir === "ltr" ? -1 : 1); if (d) { e.preventDefault(); sel(bs[(i + d + bs.length) % bs.length], true); } });
+  });
+});
+
 conv(); calcs();
 Promise.all([refresh(), market(false)]).then(() => metals(true));
 setInterval(() => { if (!document.hidden) metals(true); }, 60_000);
 setInterval(() => { if (!document.hidden) market(true); }, 5 * 60_000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { metals(true); market(true); } });
+setInterval(() => { if (!document.hidden) refresh(); }, 10 * 60_000);
+let lastShown = Date.now();
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  metals(true); market(true);
+  if (Date.now() - lastShown > 5 * 60_000) refresh();
+  lastShown = Date.now();
+});
 
 // الأخبار: «منذ …» بتتحدث، وتبويبات التصفية
 function agoText(iso) {

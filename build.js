@@ -334,6 +334,99 @@ function quick() {
   return `<nav class="quick" aria-label="أهم الأسعار">${items.join("")}${g}</nav>`;
 }
 
+
+// ---------------------------------------------------------------- الصفحة الرئيسية (تصميم 2)
+const cls = (ch) => (ch > 0 ? "up" : ch < 0 ? "down" : "");
+function heroPanels() {
+  const N = DATA.now, mk = !!(N.M && N.M.USD);
+  const P = [
+    { k: "usdtry", tab: "دولار ← تركي", label: "الدولار بالليرة التركية", sub: "كم ليرة تركية بتساوي 1 دولار", f: "x USD TRY", fn: (r) => cross(r, "USD", "TRY"), unit: "₺", href: "/usd-try.html" },
+    { k: "usdsyp", tab: "دولار ← سوري", label: "الدولار بالليرة السورية", sub: mk ? "سعر السوق، بالليرة الجديدة" : "السعر الرسمي التقريبي، بالليرة الجديدة", f: "x USD SYP", fn: (r) => cross(r, "USD", "SYP"), unit: "ل.س", href: "/usd-syp.html" },
+    { k: "eurtry", tab: "يورو ← تركي", label: "اليورو بالليرة التركية", sub: "كم ليرة تركية بتساوي 1 يورو", f: "x EUR TRY", fn: (r) => cross(r, "EUR", "TRY"), unit: "₺", href: "/eur-try.html" },
+    { k: "gold", tab: "ذهب 24", label: "غرام الذهب عيار 24", sub: "سعر الغرام الخام بالليرة التركية", f: "g 0.999 TRY", fn: (r) => gram(r, 0.999, "TRY"), unit: "₺", href: "/gold-turkey.html" },
+  ];
+  const tabs = P.map((p, i) => `<button type="button" role="tab" id="ht-${p.k}" aria-controls="hp-${p.k}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ""}>${p.tab}</button>`).join("");
+  const panes = P.map((p, i) => {
+    const series = histOf(p.fn), ch = changeOf(p.fn), val = p.fn(N);
+    const ok = series.filter(Number.isFinite), lo = Math.min(...ok), hi = Math.max(...ok);
+    const line = spark(series, 600, 120, 6);
+    return `<div class="hp" role="tabpanel" id="hp-${p.k}" aria-labelledby="ht-${p.k}"${i ? " hidden" : ""}>
+  <p class="hp-l">${esc(p.label)} <span>${esc(p.sub)}</span></p>
+  <p class="hp-v"><span class="num">${v(p.f, val)}</span><span class="unit">${p.unit}</span></p>
+  <p class="note-chg ${cls(ch)}" data-chg="${p.f}">${ch == null ? "" : `${ch > 0 ? "▲" : ch < 0 ? "▼" : "■"} <span class="num">${fmtPct(ch)}</span> عن أمس`}</p>
+  ${line ? `<figure class="hp-chart"><svg viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="آخر 30 يوم: من ${fmt(lo)} إلى ${fmt(hi)}"><defs><linearGradient id="hg-${p.k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D9B25A" stop-opacity=".38"/><stop offset="1" stop-color="#D9B25A" stop-opacity="0"/></linearGradient></defs><path d="${line}L594,120L6,120Z" fill="url(#hg-${p.k})"/><path d="${line}" fill="none" stroke="#D9B25A" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>
+  <figcaption><span>${dayAr(DATA.hist[0].d)}</span><span>أدنى ${fmt(lo)} · أعلى ${fmt(hi)}</span><span>اليوم</span></figcaption></figure>` : ""}
+  <a class="hp-more" href="${p.href}">كل التفاصيل والجدول</a>
+</div>`;
+  }).join("");
+  return { tabs, panes };
+}
+function homeBody() {
+  const N = DATA.now;
+  const { tabs, panes } = heroPanels();
+  const hero = `<section class="hx" aria-labelledby="hx-h">
+  <div class="hstage" data-tabgroup>
+    ${guilloche()}
+    <div class="hs-in">
+      <div class="hs-top"><h1 id="hx-h">أسعار السوق اليوم</h1><p class="live" data-live><span class="dot" aria-hidden="true"></span>مباشر · <time data-ts>${when(DATA.ts)}</time></p></div>
+      <div class="hs-tabs" role="tablist" aria-label="اختر السعر">${tabs}</div>
+      ${panes}
+    </div>
+  </div>
+  <aside class="hside">
+    ${converter()}
+    <ul class="hstats">
+      <li><span>أونصة الذهب</span><b class="num">$${v("oz", ozUsd(N), 2)}</b></li>
+      <li><span>غرام 21 بالسوري</span><b class="num">${v("g 0.875 SYP", gram(N, 0.875, "SYP"))}</b></li>
+      <li><span>الليرة التركية بالسوري</span><b class="num">${v("x TRY SYP", cross(N, "TRY", "SYP"))}</b></li>
+    </ul>
+  </aside>
+</section>`;
+
+  // سوريا حسب المدينة
+  const rows = (DATA.market || []).filter((x) => x.base === "USD").sort((a, b) => a.sort - b.sort);
+  const off = crossOfficial(N, "USD", "SYP");
+  const t = rows.reduce((a, x) => (x.updated_at > a ? x.updated_at : a), "");
+  const syria = `<section class="hsec" aria-labelledby="sy-h">
+  <div class="hsec-h"><h2 id="sy-h">الدولار بالسوق السوري</h2><a href="/usd-syp.html">كل العملات بالسوري</a></div>
+  <div class="cities">${rows.map((x) => `<article class="city"><h3>${esc(x.city_ar)}</h3><dl><div><dt>مبيع</dt><dd class="num" data-mk="${esc(x.id)}:sell">${fmt(+x.sell, 2)}</dd></div><div><dt>شراء</dt><dd class="num" data-mk="${esc(x.id)}:buy">${fmt(+x.buy, 2)}</dd></div></dl></article>`).join("")}
+    <article class="city off"><h3>السعر الرسمي</h3><dl><div><dt>المصرف المركزي</dt><dd class="num">${v("o USD SYP", off)}</dd></div><div><dt>بالليرة القديمة</dt><dd class="num">${fmt(off * 100, 0)}</dd></div></dl></article>
+  </div>
+  <p class="muted small">${rows.length ? `بالليرة السورية الجديدة لكل دولار · آخر تحديث <time data-mkt-ts>${when(t)}</time>` : "سعر السوق رح ينضاف هون قريباً."} · الليرة الجديدة = 100 ليرة قديمة.</p>
+</section>`;
+
+  // الذهب
+  const C0 = "TRY", SY = { TRY: "₺", SYP: "ل.س", USD: "$" };
+  const tv = (tpl, d) => `<span data-f="${tpl.replace("{C}", C0)}" data-tpl="${tpl}"${d != null ? ` data-d="${d}"` : ""}>${fmt(tpl.startsWith("g ") ? gram(N, +tpl.split(" ")[1], C0) : gram(N, +tpl.split(" ")[2], C0) * +tpl.split(" ")[1], d)}</span>`;
+  const gold = `<section class="hsec hgold" aria-labelledby="hg-h">
+  <div class="hsec-h"><h2 id="hg-h">الذهب اليوم</h2><div class="cursw" data-cur role="group" aria-label="العملة">${["TRY", "SYP", "USD"].map((c, i) => `<button type="button" data-c="${c}" aria-pressed="${i === 0}">${{ TRY: "₺ تركي", SYP: "ل.س سوري", USD: "$ دولار" }[c]}</button>`).join("")}</div></div>
+  <div class="karats">${KARATS.filter((k) => k.k !== 14).map((k) => `<a class="karat" href="/gold-turkey.html"><span class="kk">عيار ${k.k}</span><b class="num">${tv(`g ${k.purity} {C}`)}<span data-sym>${SY[C0]}</span></b><span class="kg">للغرام الخام</span></a>`).join("")}</div>
+  <div class="coins">${TR_COINS.map((c) => `<div class="coin"><span>${esc(c.ar)}</span><b class="num">${tv(`c ${c.g} ${c.purity} {C}`, 0)} <span data-sym>${SY[C0]}</span></b></div>`).join("")}</div>
+  <p class="muted small">مباشر كل دقيقة · الأونصة <b class="num">$${v("oz", ozUsd(N), 2)}</b> · سعر المحل أعلى بسبب أجرة الصياغة. <a href="/guides/gold-price.html">كيف ينحسب سعر الذهب؟</a> · <a href="/gold-syria.html">الذهب في سوريا</a></p>
+</section>`;
+
+  // العملات
+  const fxRow = (c, target) => {
+    const fn = (r) => cross(r, c, target), ch = changeOf(fn), p = PAIRS.find((x) => x.from === c && x.to === target);
+    const inner = `<span class="code" lang="en">${c}</span><span class="fx-n">${esc(curName(c))}</span><span class="fx-v num">${v(`x ${c} ${target}`, fn(N))}</span><span class="fx-c ${cls(ch)}" data-chg="x ${c} ${target}">${fmtPct(ch)}</span>`;
+    return p ? `<a class="fx" href="/${slug(p)}.html">${inner}</a>` : `<div class="fx">${inner}</div>`;
+  };
+  const fx = `<section class="hsec" aria-labelledby="fx-h" data-tabgroup>
+  <div class="hsec-h"><h2 id="fx-h">العملات اليوم</h2><div class="seg" role="tablist" aria-label="مقابل"><button type="button" role="tab" id="ft-try" aria-controls="fp-try" aria-selected="true">بالليرة التركية</button><button type="button" role="tab" id="ft-syp" aria-controls="fp-syp" aria-selected="false" tabindex="-1">بالليرة السورية</button></div></div>
+  <div class="fxlist" role="tabpanel" id="fp-try" aria-labelledby="ft-try">${VS_TRY.filter((c) => c !== "TRY" && c !== "SYP").map((c) => fxRow(c, "TRY")).join("")}</div>
+  <div class="fxlist" role="tabpanel" id="fp-syp" aria-labelledby="ft-syp" hidden>${["USD", "EUR", "TRY", "SAR", "AED", "JOD", "EGP", "IQD"].map((c) => fxRow(c, "SYP")).join("")}</div>
+</section>`;
+
+  return `${hero}
+${ad("top")}
+${syria}
+${gold}
+${newsStrip()}
+${fx}
+${ad("inline")}
+${guidesStrip()}`;
+}
+
 // ---------------------------------------------------------------- الصفحات
 const pages = [];
 function page(file, o) { pages.push({ file, url: "/" + file.replace(/index\.html$/, ""), ...o }); }
@@ -353,18 +446,7 @@ function buildPages() {
     page("index.html", {
       title: `${CFG.name} — سعر الدولار والذهب في تركيا وسوريا`, desc: "سعر الدولار واليورو مقابل الليرة التركية والسورية اليوم، وسعر غرام الذهب عيار 24 و22 و21 و18 وربع الليرة، مع محوّل عملات. تحديث تلقائي.",
       active: "home", schema: [F.schema, { "@context": "https://schema.org", "@type": "WebSite", name: CFG.name, alternateName: [CFG.nameEn, "sooqrates"], url: BASE + "/", inLanguage: "ar" }, { "@context": "https://schema.org", "@type": "Organization", name: CFG.name, url: BASE + "/", logo: BASE + "/icon-512.png" }],
-      body: `${note({ label: "الدولار بالليرة التركية", sub: "كم ليرة تركية بتساوي 1 دولار أمريكي", f: "x USD TRY", val: fn(N), series: histOf(fn), chg: changeOf(fn), unit: "₺" })}
-${quick()}
-${ad("top")}
-${newsStrip()}
-<div class="cols">
-  <div>${converter()}<section aria-labelledby="b-h"><h2 id="b-h">العملات مقابل الليرة التركية</h2>${board("TRY")}</section></div>
-  <aside>${goldPanel("TRY")}</aside>
-</div>
-${ad("inline")}
-<section aria-labelledby="s-h"><h2 id="s-h">العملات مقابل الليرة السورية الجديدة</h2>${board("SYP", ["USD", "EUR", "TRY", "SAR", "AED", "JOD", "EGP", "IQD"])}<p class="muted small">الليرة الجديدة = 100 ليرة قديمة. ${DATA.now.M && DATA.now.M.USD ? "الأسعار هون حسب سعر السوق." : "السعر هون هو الرسمي التقريبي، وسعر السوق ممكن يختلف."}</p></section>
-${marketTable("USD")}
-${guidesStrip()}
+      body: `${homeBody()}
 ${F.html}
 ${ad("bottom")}`,
     });
