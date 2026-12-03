@@ -22,7 +22,7 @@ const CUR = { USD: "الدولار 🇺🇸", TRY: "الليرة التركية 
 const LINE = "━━━━━━━━━━━━";
 const ORDER = ["USD-SYP", "TRY-SYP", "USD-TRY", "EUR-SYP", "EUR-USD", "USD-SAR"];
 const dp = (x) => (x >= 1000 ? 0 : x >= 10 ? 2 : x >= 1 ? 3 : 4);
-const num = (x) => nf(x, dp(x));
+const num = (x) => { if (x >= 1000) return nf(x, 0); const t = (+(+x).toFixed(4)).toString(); return nf(x, Math.max(2, (t.split(".")[1] || "").length)); };
 
 function pairBlock(k) {
   const [a, q] = k.split("-"), p = (T.pairs || {})[k], m = (T.mids || {})[k];

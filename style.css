@@ -415,3 +415,19 @@ a.fx:hover .fx-n{text-decoration:underline;text-underline-offset:3px}
 .adm .paste textarea{width:100%;box-sizing:border-box;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;resize:vertical;line-height:1.6;margin:6px 0}
 .adm .row.hl{animation:hl 1.4s ease}
 @keyframes hl{0%{background:color-mix(in srgb,var(--gold) 30%,var(--card))}100%{background:var(--card)}}
+
+/* لوحة أسعار الصرافة */
+.xgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px;margin-bottom:10px}
+.xc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px 12px;position:relative;overflow:hidden}
+.xc::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:linear-gradient(90deg,var(--note),#D9B25A)}
+.xc h3{margin:0 0 10px;font-size:15.5px;font-weight:600;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;line-height:1.4}
+.xc .xvs{font-size:12.5px;font-weight:400;color:var(--muted)}
+.xc dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.xc dl div{border-radius:12px;padding:8px 12px;background:color-mix(in srgb,var(--note) 7%,transparent)}
+.xc dl .xs{background:color-mix(in srgb,#D9B25A 12%,transparent)}
+.xc dt{font-size:12.5px;color:var(--muted)}
+.xc dd{margin:2px 0 0;font-size:24px;font-weight:500;letter-spacing:-.01em}
+.hp-x{margin:10px 0 0;font-size:14.5px;color:var(--noteSoft)}
+.hp-x b{color:var(--noteInk);font-weight:600;font-size:16px}
+.xboard .hsec-h p{margin:0}
+@media (max-width:520px){.xc{padding:12px 14px 10px}.xc h3{font-size:14.5px;margin-bottom:8px}.xc dd{font-size:21px}.xc dl div{padding:6px 10px}}

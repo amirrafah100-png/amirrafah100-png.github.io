@@ -1,7 +1,7 @@
 /* سعر اليوم — يبني الموقع الثابت (site/) من أسعار حقيقية. تشغيل: node build.js  — للمعاينة بدون إنترنت: node build.js --mock */
 import fs from "node:fs";
 import path from "node:path";
-import { CUR, VS_TRY, KARATS, TR_COINS, renderBody, cross, crossOfficial, gram, silverGram, ozUsd, fmt, pct, fmtPct, spark, merge, sypNew, marketMap, mid } from "./core.js";
+import { CUR, VS_TRY, KARATS, TR_COINS, renderBody, cross, crossOfficial, gram, silverGram, ozUsd, fmt, pct, fmtPct, spark, merge, sypNew, marketMap, mid, boardCards, boardLine, boardPairs } from "./core.js";
 import { GUIDES } from "./guides.js";
 import { DEFAULT_FEEDS, EN_FEEDS, RX_EN, fetchNews, mockNews, mockNewsEn, tickerOf } from "./news.js";
 import { enPages, EN_ALT, EN_NAV } from "./en.js";
@@ -361,9 +361,9 @@ const cls = (ch) => (ch > 0 ? "up" : ch < 0 ? "down" : "");
 function heroPanels() {
   const N = DATA.now, mk = !!(N.M && N.M.USD);
   const P = [
-    { k: "usdtry", tab: "دولار ← تركي", label: "الدولار بالليرة التركية", sub: "كم ليرة تركية بتساوي 1 دولار", f: "x USD TRY", fn: (r) => cross(r, "USD", "TRY"), unit: "₺", href: "/usd-try.html" },
-    { k: "usdsyp", tab: "دولار ← سوري", label: "الدولار بالليرة السورية", sub: mk ? "سعر السوق، بالليرة الجديدة" : "السعر الرسمي التقريبي، بالليرة الجديدة", f: "x USD SYP", fn: (r) => cross(r, "USD", "SYP"), unit: "ل.س", href: "/usd-syp.html" },
-    { k: "eurtry", tab: "يورو ← تركي", label: "اليورو بالليرة التركية", sub: "كم ليرة تركية بتساوي 1 يورو", f: "x EUR TRY", fn: (r) => cross(r, "EUR", "TRY"), unit: "₺", href: "/eur-try.html" },
+    { k: "usdtry", tab: "دولار ← تركي", label: "الدولار بالليرة التركية", sub: "كم ليرة تركية بتساوي 1 دولار", f: "x USD TRY", fn: (r) => cross(r, "USD", "TRY"), unit: "₺", href: "/usd-try.html", pair: "USD-TRY" },
+    { k: "usdsyp", tab: "دولار ← سوري", label: "الدولار بالليرة السورية", sub: mk ? "سعر السوق، بالليرة الجديدة" : "السعر الرسمي التقريبي، بالليرة الجديدة", f: "x USD SYP", fn: (r) => cross(r, "USD", "SYP"), unit: "ل.س", href: "/usd-syp.html", pair: "USD-SYP" },
+    { k: "eurtry", tab: "يورو ← تركي", label: "اليورو بالليرة التركية", sub: "كم ليرة تركية بتساوي 1 يورو", f: "x EUR TRY", fn: (r) => cross(r, "EUR", "TRY"), unit: "₺", href: "/eur-try.html", pair: "EUR-TRY" },
     { k: "gold", tab: "ذهب 24", label: "غرام الذهب عيار 24", sub: "سعر الغرام الخام بالليرة التركية", f: "g 0.999 TRY", fn: (r) => gram(r, 0.999, "TRY"), unit: "₺", href: "/gold-turkey.html" },
   ];
   const tabs = P.map((p, i) => `<button type="button" role="tab" id="ht-${p.k}" aria-controls="hp-${p.k}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ""}>${p.tab}</button>`).join("");
@@ -375,6 +375,7 @@ function heroPanels() {
   <p class="hp-l">${esc(p.label)} <span>${esc(p.sub)}</span></p>
   <p class="hp-v"><span class="num">${v(p.f, val)}</span><span class="unit">${p.unit}</span></p>
   <p class="note-chg ${cls(ch)}" data-chg="${p.f}">${ch == null ? "" : `${ch > 0 ? "▲" : ch < 0 ? "▼" : "■"} <span class="num">${fmtPct(ch)}</span> عن أمس`}</p>
+  ${p.pair ? `<p class="hp-x" data-xline="${p.pair}"${boardLine(DATA.marketAll, p.pair) ? "" : " hidden"}>${boardLine(DATA.marketAll, p.pair)}</p>` : ""}
   ${line ? `<figure class="hp-chart"><svg viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="آخر 30 يوم: من ${fmt(lo)} إلى ${fmt(hi)}"><defs><linearGradient id="hg-${p.k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D9B25A" stop-opacity=".38"/><stop offset="1" stop-color="#D9B25A" stop-opacity="0"/></linearGradient></defs><path d="${line}L594,120L6,120Z" fill="url(#hg-${p.k})"/><path d="${line}" fill="none" stroke="#D9B25A" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>
   <figcaption><span>${dayAr(DATA.hist[0].d)}</span><span>أدنى ${fmt(lo)} · أعلى ${fmt(hi)}</span><span>اليوم</span></figcaption></figure>` : ""}
   <a class="hp-more" href="${p.href}">كل التفاصيل والجدول</a>
@@ -438,11 +439,20 @@ function homeBody() {
   <div class="fxlist" role="tabpanel" id="fp-syp" aria-labelledby="ft-syp" hidden>${["USD", "EUR", "TRY", "SAR", "AED", "JOD", "EGP", "IQD"].map((c) => fxRow(c, "SYP")).join("")}</div>
 </section>`;
 
+  const all = DATA.marketAll || [];
+  const bt = all.reduce((a, x) => (x.updated_at > a ? x.updated_at : a), "");
+  const board = `<section class="hsec xboard" aria-labelledby="xb-h"${all.length ? "" : " hidden"} data-xwrap>
+  <div class="hsec-h"><h2 id="xb-h">أسعار الصرافة اليوم</h2><p class="muted small">آخر تحديث <time data-xts>${bt ? when(bt) : ""}</time></p></div>
+  <div class="xgrid" data-xboard>${boardCards(all)}</div>
+  <p class="muted small">الليرة السورية بالجديدة (100 قديمة = 1 جديدة) · السعر الرسمي للدولار (المصرف المركزي، تقريبي): <b class="num">${v("o USD SYP", off)}</b> ل.س</p>
+</section>`;
+  const cityRows = rows.filter((x) => !String(x.id).endsWith(":general"));
   const tg = TG ? tgCta() : "";
   return `${hero}
 ${tg}
+${board}
 ${ad("top")}
-${syria}
+${cityRows.length || !all.length ? syria : ""}
 ${gold}
 ${newsStrip()}
 ${fx}

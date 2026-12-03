@@ -112,3 +112,31 @@ export function renderBody(text) {
     return `<p>${lines.map(inline).join("<br>")}</p>`;
   }).join("\n");
 }
+
+// ---------------------------------------------------------------- لوحة أسعار الصرافة (من صفحة الإدارة)
+export const PAIR_NAMES = { USD: "الدولار", TRY: "الليرة التركية", SYP: "الليرة السورية", EUR: "اليورو", SAR: "الريال السعودي", AED: "الدرهم الإماراتي", GBP: "الجنيه الإسترليني", JOD: "الدينار الأردني", KWD: "الدينار الكويتي", QAR: "الريال القطري" };
+export const PAIR_FLAGS = { USD: "🇺🇸", TRY: "🇹🇷", SYP: "🇸🇾", EUR: "🇪🇺", SAR: "🇸🇦", AED: "🇦🇪", GBP: "🇬🇧", JOD: "🇯🇴", KWD: "🇰🇼", QAR: "🇶🇦" };
+export const PAIR_ORDER = ["USD-SYP", "TRY-SYP", "USD-TRY", "EUR-SYP", "EUR-USD", "USD-SAR"];
+/** سعر واحد لكل زوج: «عام» أول، وإلا أول مدينة بالترتيب. */
+export function boardPairs(rows) {
+  const by = {};
+  [...(rows || [])].sort((a, b) => (String(b.id).endsWith(":general") - String(a.id).endsWith(":general")) || (a.sort || 0) - (b.sort || 0))
+    .forEach((x) => { const k = String(x.id).split(":")[0]; if (!by[k]) by[k] = x; });
+  const keys = [...PAIR_ORDER.filter((k) => by[k]), ...Object.keys(by).filter((k) => !PAIR_ORDER.includes(k))];
+  return keys.map((k) => ({ k, ...by[k] }));
+}
+const escH = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const dpx = (x) => (x >= 1000 ? 0 : 2);
+/** رقم الصرافة متل ما انكتب: لحد 4 خانات عشرية، وأقل شي خانتين. */
+const fx4 = (x) => { if (!(x > 0)) return "—"; if (x >= 1000) return fmt(x, 0); const t = (+x.toFixed(4)).toString(); const d = Math.max(2, (t.split(".")[1] || "").length); return fmt(x, d); };
+export function boardCards(rows) {
+  return boardPairs(rows).map((x) => {
+    const [a, q] = x.k.split("-");
+    return `<article class="xc"><h3><span>${PAIR_FLAGS[a] || ""} ${escH(PAIR_NAMES[a] || a)}</span><span class="xvs">مقابل</span><span>${PAIR_FLAGS[q] || ""} ${escH(PAIR_NAMES[q] || q)}</span></h3>
+<dl><div class="xb"><dt>الشراء</dt><dd class="num">${fx4(+x.buy)}</dd></div><div class="xs"><dt>المبيع</dt><dd class="num">${fx4(+x.sell)}</dd></div></dl></article>`;
+  }).join("");
+}
+export function boardLine(rows, k) {
+  const x = boardPairs(rows).find((p) => p.k === k);
+  return x ? `سعر الصرافة: شراء <b class="num">${fx4(+x.buy)}</b> · مبيع <b class="num">${fx4(+x.sell)}</b>` : "";
+}
