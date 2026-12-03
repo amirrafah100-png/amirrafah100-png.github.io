@@ -105,7 +105,7 @@ ${coins ? `<table class="board gold-t"><caption>Turkish gold coins (raw gold val
     const t = rows.reduce((a, x) => (x.updated_at > a ? x.updated_at : a), "");
     return `<section class="mktbl" aria-labelledby="mk-${base}"><h2 id="mk-${base}">${name(base)} on the Syrian market</h2>
   <table class="board"><caption>New Syrian pounds · updated <time data-mkt-ts>${whenEn(t)}</time></caption><thead><tr><th scope="col">City</th><th scope="col" class="r">Buy</th><th scope="col" class="r">Sell</th></tr></thead>
-  <tbody>${rows.map((x) => { const id = x.id.split(":")[1]; return `<tr><th scope="row">${esc(CITY_EN[id] || x.city_ar)}</th><td class="r num" data-mk="${esc(x.id)}:buy">${fmt(+x.buy, 2)}</td><td class="r num" data-mk="${esc(x.id)}:sell">${fmt(+x.sell, 2)}</td></tr>`; }).join("")}</tbody></table>
+  <tbody data-mkrows="${base}" data-mkkind="tr">${rows.map((x) => { const id = x.id.split(":")[1]; return `<tr><th scope="row">${esc(id === "general" ? "Market rate" : CITY_EN[id] || x.city_ar)}</th><td class="r num" data-mk="${esc(x.id)}:buy">${fmt(+x.buy, 2)}</td><td class="r num" data-mk="${esc(x.id)}:sell">${fmt(+x.sell, 2)}</td></tr>`; }).join("")}</tbody></table>
   <p class="muted small">Official rate (Central Bank of Syria, approx.): <b class="num">${v(`o ${base} SYP`, off)}</b> SYP — ${fmt(off * 100, 0)} in old pounds.</p></section>`;
   }
   const hasM = (b) => (DATA.market || []).some((x) => x.base === b);

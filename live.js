@@ -91,6 +91,21 @@ async function market(flash) {
     for (const side of ["buy", "sell"]) { const el = document.querySelector(`[data-mk="${x.id}:${side}"]`); if (el) { const t = fmt(+x[side], 2); if (el.textContent !== t) { el.textContent = t; if (flash) { el.classList.remove("fresh"); void el.offsetWidth; el.classList.add("fresh"); } } } }
     if (x.updated_at > latest) latest = x.updated_at;
   });
+  // إعادة بناء بطاقات/جداول المدن من آخر أسعار محفوظة (بدون ما نستنى بناء الموقع)
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const nm = (x) => (String(x.id).endsWith(":general") ? (EN ? "Market rate" : "سعر السوق") : x.city_ar);
+  document.querySelectorAll("[data-mkrows]").forEach((box) => {
+    const list = rows.filter((x) => x.base === box.dataset.mkrows && (!x.quote || x.quote === "SYP")).sort((a, b) => a.sort - b.sort);
+    if (!list.length) return;
+    const B = EN ? "Buy" : "شراء", S2 = EN ? "Sell" : "مبيع";
+    const html = list.map((x) => box.dataset.mkkind === "card"
+      ? `<article class="city"><h3>${esc(nm(x))}</h3><dl><div><dt>${S2}</dt><dd class="num" data-mk="${esc(x.id)}:sell">${fmt(+x.sell, 2)}</dd></div><div><dt>${B}</dt><dd class="num" data-mk="${esc(x.id)}:buy">${fmt(+x.buy, 2)}</dd></div></dl></article>`
+      : `<tr><th scope="row">${esc(nm(x))}</th><td class="r num" data-mk="${esc(x.id)}:buy">${fmt(+x.buy, 2)}</td><td class="r num" data-mk="${esc(x.id)}:sell">${fmt(+x.sell, 2)}</td></tr>`).join("");
+    const keep = box.dataset.mkkind === "card" ? [...box.querySelectorAll(".city.off")] : [];
+    const sig = list.map((x) => x.id + x.buy + x.sell).join("|");
+    if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+    box.innerHTML = html; keep.forEach((k) => box.appendChild(k));
+  });
   const te = document.querySelector("[data-mkt-ts]");
   if (te && latest) te.textContent = new Date(latest).toLocaleString(LOC, { timeZone: "Europe/Istanbul", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false });
   paint(flash);

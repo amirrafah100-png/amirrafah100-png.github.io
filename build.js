@@ -324,6 +324,7 @@ function goldPanel(cur = "TRY", coins = cur === "TRY") {
 </section>`;
 }
 
+const cityName = (x) => (String(x.id).endsWith(":general") ? "سعر السوق" : x.city_ar);
 /** جدول سعر السوق لليرة السورية حسب المدن (بيدخله صاحب الموقع من صفحة الإدارة). */
 function marketTable(base = "USD", heading = true) {
   const rows = (DATA.market || []).filter((x) => x.base === base).sort((a, b) => a.sort - b.sort);
@@ -332,7 +333,7 @@ function marketTable(base = "USD", heading = true) {
   const t = rows.reduce((a, x) => (x.updated_at > a ? x.updated_at : a), "");
   return `<section class="mktbl" aria-labelledby="mk-${base}">${heading ? `<h2 id="mk-${base}">سعر ${CUR[base].short} بالسوق السوري</h2>` : `<span id="mk-${base}" hidden></span>`}
   <table class="board"><caption>بالليرة السورية الجديدة · آخر تحديث <time data-mkt-ts>${when(t)}</time></caption><thead><tr><th scope="col">المدينة</th><th scope="col" class="r">شراء</th><th scope="col" class="r">مبيع</th></tr></thead>
-  <tbody>${rows.map((x) => `<tr><th scope="row">${esc(x.city_ar)}</th><td class="r num" data-mk="${esc(x.id)}:buy">${fmt(+x.buy, 2)}</td><td class="r num" data-mk="${esc(x.id)}:sell">${fmt(+x.sell, 2)}</td></tr>`).join("")}</tbody></table>
+  <tbody data-mkrows="${base}" data-mkkind="tr">${rows.map((x) => `<tr><th scope="row">${esc(cityName(x))}</th><td class="r num" data-mk="${esc(x.id)}:buy">${fmt(+x.buy, 2)}</td><td class="r num" data-mk="${esc(x.id)}:sell">${fmt(+x.sell, 2)}</td></tr>`).join("")}</tbody></table>
   <p class="muted small">السعر الرسمي (مصرف سوريا المركزي، تقريبي): <b class="num">${v(`o ${base} SYP`, off)}</b> ل.س — بالليرة القديمة ${fmt(off * 100, 0)}.</p></section>`;
 }
 const hasMarket = (base) => (DATA.market || []).some((x) => x.base === base);
@@ -409,7 +410,7 @@ function homeBody() {
   const t = rows.reduce((a, x) => (x.updated_at > a ? x.updated_at : a), "");
   const syria = `<section class="hsec" aria-labelledby="sy-h">
   <div class="hsec-h"><h2 id="sy-h">الدولار بالسوق السوري</h2><a href="/usd-syp.html">كل العملات بالسوري</a></div>
-  <div class="cities">${rows.map((x) => `<article class="city"><h3>${esc(x.city_ar)}</h3><dl><div><dt>مبيع</dt><dd class="num" data-mk="${esc(x.id)}:sell">${fmt(+x.sell, 2)}</dd></div><div><dt>شراء</dt><dd class="num" data-mk="${esc(x.id)}:buy">${fmt(+x.buy, 2)}</dd></div></dl></article>`).join("")}
+  <div class="cities" data-mkrows="USD" data-mkkind="card">${rows.map((x) => `<article class="city"><h3>${esc(cityName(x))}</h3><dl><div><dt>مبيع</dt><dd class="num" data-mk="${esc(x.id)}:sell">${fmt(+x.sell, 2)}</dd></div><div><dt>شراء</dt><dd class="num" data-mk="${esc(x.id)}:buy">${fmt(+x.buy, 2)}</dd></div></dl></article>`).join("")}
     <article class="city off"><h3>السعر الرسمي</h3><dl><div><dt>المصرف المركزي</dt><dd class="num">${v("o USD SYP", off)}</dd></div><div><dt>بالليرة القديمة</dt><dd class="num">${fmt(off * 100, 0)}</dd></div></dl></article>
   </div>
   <p class="muted small">${rows.length ? `بالليرة السورية الجديدة لكل دولار · آخر تحديث <time data-mkt-ts>${when(t)}</time>` : "سعر السوق رح ينضاف هون قريباً."} · الليرة الجديدة = 100 ليرة قديمة.</p>
