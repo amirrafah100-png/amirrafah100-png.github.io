@@ -501,12 +501,19 @@ ${ad("bottom")}`,
       { q: `كم ${CUR[p.from].short} بيساوي 100 ${p.to === "SYP" ? "ليرة سورية جديدة" : "ليرة تركية"}؟`, a: `100 ${toName} = <b>${fmt(back * 100)}</b> ${CUR[p.from].short} تقريباً.` },
       { q: "ليش السعر هون مختلف عن محل الصرافة؟", a: "الموقع بيعرض سعر وسطي تقريبي. محلات الصرافة والبنوك بيحطوا سعر شراء أقل وسعر مبيع أعلى، والفرق هو ربحهم." },
     ]);
+    // سعر الصرافة (شراء/مبيع) من صفحة الإدارة، إذا موجود، بيطلع بعنوان الصفحة ووصفها بجوجل
+    const key = `${p.from}-${p.to}`, xr = boardPairs(DATA.marketAll).find((x) => x.k === key);
+    const xn = (x) => { const t = (+(+x).toFixed(4)).toString(); return fmt(+x, Math.max(2, (t.split(".")[1] || "").length)); };
+    const nameA = PAIR_NAMES[p.from] || CUR[p.from].short;
+    const xTitle = xr ? (isSyp ? `سعر ${nameA} في سوريا اليوم: شراء ${xn(xr.buy)} · مبيع ${xn(xr.sell)} (سعر السوق) | ${CFG.name}`
+      : `سعر ${nameA} مقابل الليرة التركية اليوم: شراء ${xn(xr.buy)} · مبيع ${xn(xr.sell)}${p.from === "USD" ? " | الدولار كم ليرة تركية؟" : ""}`) : "";
+    const xDesc = xr ? `${nameA} مقابل ${isSyp ? "الليرة السورية" : "الليرة التركية"} اليوم بسعر الصرافة: شراء ${xn(xr.buy)} ومبيع ${xn(xr.sell)}${isSyp ? `، والسعر الرسمي حوالي ${fmt(crossOfficial(N, p.from, "SYP"))}` : `، والسعر الوسطي ${fmt(val)}`}. محدّث يومياً مع جدول تحويل ومحوّل.` : "";
     page(`${slug(p)}.html`, {
-      title: p.from === "USD" && p.to === "TRY" ? `سعر الدولار مقابل الليرة التركية اليوم: الدولار كم ليرة تركية؟ ${fmt(val)} | ${CFG.name}`
-        : p.from === "USD" && p.to === "SYP" ? `سعر الدولار مقابل الليرة السورية اليوم بسعر السوق: ${fmt(val)} | ${CFG.name}` : `${pairTitle(p)} — ${fmt(val)} | ${CFG.name}`, desc: `${pairTitle(p)}: 1 ${CUR[p.from].short} = ${fmt(val)} ${toName}. سعر محدّث تلقائياً مع حركة آخر 30 يوم ومحوّل وجدول تحويل.`,
+      title: xTitle || (p.from === "USD" && p.to === "TRY" ? `سعر الدولار مقابل الليرة التركية اليوم: الدولار كم ليرة تركية؟ ${fmt(val)} | ${CFG.name}`
+        : p.from === "USD" && p.to === "SYP" ? `سعر الدولار مقابل الليرة السورية اليوم بسعر السوق: ${fmt(val)} | ${CFG.name}` : `${pairTitle(p)} — ${fmt(val)} | ${CFG.name}`), desc: xDesc || `${pairTitle(p)}: 1 ${CUR[p.from].short} = ${fmt(val)} ${toName}. سعر محدّث تلقائياً مع حركة آخر 30 يوم ومحوّل وجدول تحويل.`,
       active: isSyp ? "syp" : p.from === "USD" ? "usd" : "", schema: [F.schema, crumbs([["الرئيسية", "/"], [pairTitle(p), `/${slug(p)}.html`]])],
       body: `${note({ label: pairTitle(p), sub: isSyp ? `${DATA.now.M && Object.keys(DATA.now.M).length ? "سعر السوق" : "السعر الرسمي التقريبي"}: كم ${toName} بتساوي 1 ${CUR[p.from].short}` : `كم ${toName} بتساوي 1 ${CUR[p.from].short}`, f: `x ${p.from} ${p.to}`, val, series: histOf(fn), chg: ch, unit: isSyp ? "ل.س" : "₺",
-        foot: isSyp ? `<p class="note-old">بالليرة القديمة: <b class="num">${v(`m 100 ${p.from} ${p.to}`, val * 100, 0)}</b></p>` : "" })}
+        foot: `<p class="hp-x note-x" data-xline="${key}"${xr ? "" : " hidden"}>${boardLine(DATA.marketAll, key)}</p>` + (isSyp ? `<p class="note-old">بالليرة القديمة: <b class="num">${v(`m 100 ${p.from} ${p.to}`, val * 100, 0)}</b></p>` : "") })}
 ${isSyp ? marketTable(hasMarket(p.from) ? p.from : "USD") : ""}
 ${ad("top")}
 <div class="cols"><div>${converter(p.from, p.to, 100)}${tbl}</div><aside>${isSyp ? goldPanel("SYP", false) : goldPanel("TRY")}</aside></div>
