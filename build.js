@@ -131,7 +131,7 @@ const pairTitle = (p) => `سعر ${PAIR_NAMES[p.from] || CUR[p.from].short} مق
 function layout(o) {
   if (o.lang === "en") return layoutEn(o);
   const { title, desc, url, body, schema = [], active = "", noindex = false, image = "" } = o;
-  const nav = [["/", "الرئيسية", "home"], ["/usd-try.html", "الدولار والليرة", "usd"], ["/usd-syp.html", "الليرة السورية", "syp"], ["/gold-turkey.html", "الذهب", "gold"], ["/news.html", "أخبار", "news"], ["/guides/", "أدلة", "guides"]];
+  const nav = [["/", "الرئيسية", "home"], ["/usd-try.html", "الدولار والليرة", "usd"], ["/syrian-pound.html", "الليرة السورية", "syp"], ["/gold-turkey.html", "الذهب", "gold"], ["/news.html", "أخبار", "news"], ["/guides/", "أدلة", "guides"]];
   const full = `${BASE}${url}`;
   return `<!doctype html>
 <html lang="ar" dir="rtl">
@@ -487,6 +487,52 @@ ${F.html}
 ${ad("bottom")}`,
     });
   }
+  // صفحة الليرة السورية الشاملة
+  {
+    const fn = (r) => cross(r, "USD", "SYP"), val = fn(N), ch = changeOf(fn);
+    const off = crossOfficial(N, "USD", "SYP"), mk = !!(N.M && N.M.USD);
+    const bp = boardPairs(DATA.marketAll);
+    const xn = (x) => { const t = (+(+x).toFixed(4)).toString(); return fmt(+x, Math.max(2, (t.split(".")[1] || "").length)); };
+    const usdX = bp.find((x) => x.k === "USD-SYP");
+    const LIST = ["USD", "EUR", "TRY", "SAR", "AED", "GBP", "JOD", "KWD", "QAR", "EGP", "IQD"];
+    const rowsHtml = LIST.map((c) => {
+      const x = bp.find((p) => p.k === `${c}-SYP`), m = cross(N, c, "SYP"), chc = changeOf((r) => cross(r, c, "SYP"));
+      const pg = PAIRS.find((p) => p.from === c && p.to === "SYP");
+      const nm = pg ? `<a href="/${slug(pg)}.html">${esc(PAIR_NAMES[c] || CUR[c].short)}</a>` : esc(PAIR_NAMES[c] || CUR[c].short);
+      return `<tr><th scope="row"><span class="code">${c}</span>${nm}</th><td class="r num" data-xb="${c}-SYP:buy">${x ? xn(x.buy) : "—"}</td><td class="r num" data-xb="${c}-SYP:sell">${x ? xn(x.sell) : "—"}</td><td class="r">${v(`x ${c} SYP`, m)}</td><td class="r num muted">${fmt(m * 100, m * 100 >= 100 ? 0 : 2)}</td><td class="c ${chc > 0 ? "up" : chc < 0 ? "down" : ""}" data-chg="x ${c} SYP">${fmtPct(chc)}</td></tr>`;
+    }).join("");
+    const gap = mk && off ? ((val - off) / off) * 100 : null;
+    const F = faq([
+      { q: "كم سعر الليرة السورية اليوم مقابل الدولار؟", a: `الدولار اليوم بحوالي <b>${fmt(val)}</b> ليرة سورية جديدة${mk ? " بسعر السوق" : ""}${usdX ? ` (شراء ${xn(usdX.buy)} · مبيع ${xn(usdX.sell)})` : ""}، يعني <b>${fmt(val * 100, 0)}</b> ليرة قديمة.` },
+      { q: "كم سعر الليرة السورية الآن مقابل الليرة التركية؟", a: `الليرة التركية بحوالي <b>${fmt(cross(N, "TRY", "SYP"))}</b> ليرة سورية جديدة، و1000 ليرة سورية جديدة = <b>${fmt(cross(N, "SYP", "TRY") * 1000)}</b> ليرة تركية.` },
+      { q: "شو الفرق بين سعر السوق والسعر الرسمي لليرة السورية؟", a: `السعر الرسمي بيحدده مصرف سوريا المركزي (حوالي ${fmt(off)} للدولار)، وسعر السوق هو اللي بتشتري وبتبيع فيه بمحلات الصرافة${gap != null ? `، والفرق اليوم حوالي ${Math.abs(gap).toFixed(1)}%` : ""}.` },
+      { q: "شو الليرة السورية الجديدة؟", a: `الليرة الجديدة حذفت صفرين: كل 100 ليرة قديمة = 1 ليرة جديدة. القيمة نفسها، بس الأرقام صارت أصغر. <a href="/guides/new-syrian-pound.html">الشرح مع محوّل</a>.` },
+    ]);
+    page("syrian-pound.html", {
+      title: usdX ? `سعر الليرة السورية اليوم: الدولار شراء ${xn(usdX.buy)} · مبيع ${xn(usdX.sell)} وكل العملات | ${CFG.name}` : `سعر الليرة السورية اليوم مقابل الدولار والعملات — ${fmt(val)} | ${CFG.name}`,
+      desc: `سعر الليرة السورية اليوم الآن مقابل الدولار واليورو والليرة التركية والريال، بسعر السوق (شراء ومبيع) والسعر الرسمي، بالليرة الجديدة والقديمة. محدّث يومياً مع محوّل.`,
+      active: "syp", schema: [F.schema, crumbs([["الرئيسية", "/"], ["سعر الليرة السورية اليوم", "/syrian-pound.html"]])],
+      body: `${note({ label: "سعر الليرة السورية اليوم", sub: `${mk ? "سعر السوق" : "السعر الرسمي التقريبي"}: كم ليرة سورية جديدة بتساوي 1 دولار`, f: "x USD SYP", val, series: histOf(fn), chg: ch, unit: "ل.س",
+        foot: `<p class="hp-x note-x" data-xline="USD-SYP"${usdX ? "" : " hidden"}>${boardLine(DATA.marketAll, "USD-SYP")}</p><p class="note-old">بالليرة القديمة: <b class="num">${v("m 100 USD SYP", val * 100, 0)}</b> · الرسمي: <b class="num">${v("o USD SYP", off)}</b></p>` })}
+${ad("top")}
+<section class="hsec" aria-labelledby="sp-h"><div class="hsec-h"><h2 id="sp-h">كل العملات مقابل الليرة السورية</h2></div>
+<div class="tbl-wrap"><table class="board sptbl"><caption>بالليرة السورية الجديدة لكل وحدة · الشراء والمبيع من محلات الصرافة</caption>
+<thead><tr><th scope="col">العملة</th><th scope="col" class="r">شراء</th><th scope="col" class="r">مبيع</th><th scope="col" class="r">الوسطي</th><th scope="col" class="r">بالقديمة</th><th scope="col" class="c">عن أمس</th></tr></thead>
+<tbody>${rowsHtml}</tbody></table></div>
+<p class="muted small">«—» يعني ما في سعر صرافة مسجّل لهالعملة اليوم، والوسطي محسوب من سعر الدولار.</p></section>
+<section class="hsec" aria-labelledby="cmp-h"><div class="hsec-h"><h2 id="cmp-h">سعر السوق والسعر الرسمي</h2></div>
+<div class="cities"><article class="city"><h3>سعر السوق</h3><dl><div><dt>الدولار</dt><dd class="num">${v("x USD SYP", val)}</dd></div><div><dt>بالقديمة</dt><dd class="num">${fmt(val * 100, 0)}</dd></div></dl></article>
+<article class="city off"><h3>السعر الرسمي</h3><dl><div><dt>المصرف المركزي</dt><dd class="num">${v("o USD SYP", off)}</dd></div><div><dt>بالقديمة</dt><dd class="num">${fmt(off * 100, 0)}</dd></div></dl></article></div>
+${gap != null ? `<p class="muted small">سعر السوق ${gap >= 0 ? "أعلى" : "أقل"} من الرسمي بحوالي <b class="num">${Math.abs(gap).toFixed(1)}%</b>.</p>` : ""}</section>
+${ad("inline")}
+<div class="cols"><div>${converter("USD", "SYP", 100)}</div>
+<aside><section class="art tips"><h2>حوّل بين القديمة والجديدة</h2><div class="oldnew"><label>ليرة قديمة <input id="on-old" inputmode="decimal" value="100000"></label><span aria-hidden="true">=</span><label>ليرة جديدة <input id="on-new" inputmode="decimal" value="1000"></label></div>
+<p class="muted small">كل 100 ليرة قديمة = 1 ليرة جديدة.</p></section></aside></div>
+${F.html}
+${ad("bottom")}`,
+    });
+  }
+
   // صفحات الأزواج
   for (const p of PAIRS) {
     const fn = (r) => cross(r, p.from, p.to); const val = fn(N); const ch = changeOf(fn);

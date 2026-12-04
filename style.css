@@ -448,3 +448,8 @@ a.fx:hover .fx-n{text-decoration:underline;text-underline-offset:3px}
 }
 
 .note-x{margin:8px 0 0}
+
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.sptbl{min-width:520px}
+.sptbl td.muted{color:var(--muted);font-size:14px}
+@media (max-width:560px){.sptbl{min-width:0}.sptbl tr>:nth-child(5),.sptbl tr>:nth-child(6){display:none}.sptbl th,.sptbl td{padding-inline:6px;font-size:14.5px}.sptbl .code{display:none}}

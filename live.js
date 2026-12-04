@@ -1,5 +1,5 @@
 /* بيجيب أحدث الأسعار بالمتصفح وبيحدّث الأرقام، وبيشغّل المحوّل. */
-import { cross, crossOfficial, gram, silverGram, ozUsd, fmt, fmtPct, merge, marketMap, renderBody, CUR, boardCards, boardLine } from "./core.js";
+import { cross, crossOfficial, gram, silverGram, ozUsd, fmt, fmtPct, merge, marketMap, renderBody, CUR, boardCards, boardLine, boardPairs } from "./core.js";
 
 let R = (window.__R && window.__R.r) || {};
 const EN = document.documentElement.lang === "en";
@@ -94,6 +94,8 @@ async function market(flash) {
   // لوحة أسعار الصرافة + سطر الشراء والمبيع تحت الرقم الكبير
   const xb = document.querySelector("[data-xboard]");
   if (xb) { const h = boardCards(rows); if (xb.dataset.h !== h) { xb.innerHTML = h; xb.dataset.h = h; } const w = xb.closest("[data-xwrap]"); if (w) w.hidden = !h; }
+  { const bp = boardPairs(rows); const xn = (x) => { const t = (+(+x).toFixed(4)).toString(); return fmt(+x, Math.max(2, (t.split(".")[1] || "").length)); };
+    document.querySelectorAll("[data-xb]").forEach((el) => { const [k, w] = el.dataset.xb.split(":"); const x = bp.find((p) => p.k === k); el.textContent = x ? xn(x[w]) : "—"; }); }
   document.querySelectorAll("[data-xline]").forEach((el) => { const h = boardLine(rows, el.dataset.xline); el.innerHTML = h; el.hidden = !h; });
   const xts = document.querySelector("[data-xts]"); const lt = rows.reduce((a, x) => (x.updated_at > a ? x.updated_at : a), "");
   if (xts && lt) xts.textContent = new Date(lt).toLocaleString(LOC, { timeZone: "Europe/Istanbul", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false });
