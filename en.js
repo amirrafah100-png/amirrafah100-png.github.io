@@ -264,7 +264,7 @@ ${ad("bottom")}`,
       { q: "Can I take gold out of Turkey?", a: "Keep the invoice (fatura) for everything you buy. Personal jewellery is normally fine; for high-value purchases ask the shop about customs rules before you fly, and check your home country's allowance." },
     ]);
     page("en/grand-bazaar-gold-price.html", {
-      lang: "en", title: `Gold price in Turkey today & buying gold in the Grand Bazaar | ${CFG.nameEn}`, desc: "Live gold price per gram in Turkey in lira and euros (24K, 22K, 18K, 14K), Turkish gold coin values, and a calculator to check if a Grand Bazaar price is fair.",
+      lang: "en", title: `Gold price in Turkey today (Istanbul): 24K ${fmt(gram(N, 0.999, "TRY"), 0)} TRY per gram | ${CFG.nameEn}`, desc: `Gold price in Turkey and Istanbul today: 24K gold is about ${fmt(gram(N, 0.999, "TRY"), 0)} lira (€${fmt(gram(N, 0.999, "EUR"), 2)}) per gram. Live 24K, 22K, 18K and 14K prices, Turkish gold coins, and a Grand Bazaar fair-price checker.`,
       active: "gold", schema: [F.schema, crumbs([["Home", "/en/"], ["Gold price in Turkey", "/en/grand-bazaar-gold-price.html"]])],
       body: `${note({ label: "Gold price in Turkey today", sub: "24K raw gold, per gram, in euros", f: "g 0.999 EUR", val: fn(N), d: 2, series: histOf(fn), chg: changeOf(fn), unit: "€",
         foot: `<p class="note-old">In lira: <b class="num">${v("g 0.999 TRY", gram(N, 0.999, "TRY"))}</b> ₺ · Ounce: <b class="num">$${v("oz", ozUsd(N), 2)}</b></p>` })}
