@@ -13,7 +13,8 @@
     "bottom": ""
   },
   "appAdsTxt": "google.com, pub-1038435049895583, DIRECT, f08c47fec0942fa0",
-  "adsTxt": "",
+  "adsenseClient": "ca-pub-1038435049895583",
+  "adsTxt": "google.com, pub-1038435049895583, DIRECT, f08c47fec0942fa0",
   "adsterra": {
     "base": "https://bauval.org/22/",
     "units": {
